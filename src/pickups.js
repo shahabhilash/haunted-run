@@ -1,0 +1,263 @@
+import * as THREE from 'three';
+import { CONFIG } from './config.js';
+
+/**
+ * Pooled collectible coins and temporary power-ups (Shield & Speed Boost).
+ * Strictly in-memory; never persists state across sessions.
+ */
+export class PickupManager {
+  /**
+   * @param {THREE.Scene} scene
+   * @param {{
+   *   onCoin?: () => void,
+   *   onPowerUp?: (kind: 'shield' | 'boost') => void
+   * }} [callbacks]
+   */
+  constructor(scene, callbacks = {}) {
+    this.scene = scene;
+    this.onCoin = callbacks.onCoin || (() => {});
+    this.onPowerUp = callbacks.onPowerUp || (() => {});
+
+    this.disposables = [];
+    this.activeItems = [];
+    this.pool = {
+      coin: [],
+      shield: [],
+      boost: [],
+    };
+
+    this.elapsed = 0;
+    this.distanceSinceCoinWave = 0;
+    this.nextCoinWaveDist = 16;
+    this.distanceSincePowerUp = 0;
+    this.nextPowerUpDist = 48;
+
+    this._tempBox = new THREE.Box3();
+    this._tempMin = new THREE.Vector3();
+    this._tempMax = new THREE.Vector3();
+
+    this._initSharedAssets();
+    this._warmUpPools();
+  }
+
+  _track(resource) {
+    this.disposables.push(resource);
+    return resource;
+  }
+
+  _initSharedAssets() {
+    this.shared = {
+      coinGeo: this._track(new THREE.CylinderGeometry(0.32, 0.32, 0.08, 10)),
+      coinMat: this._track(
+        new THREE.MeshStandardMaterial({
+          color: 0xffd35a,
+          emissive: 0xc97b12,
+          emissiveIntensity: 1.35,
+          roughness: 0.25,
+          metalness: 0.75,
+        })
+      ),
+
+      shieldCoreGeo: this._track(new THREE.OctahedronGeometry(0.36, 1)),
+      shieldRingGeo: this._track(new THREE.TorusGeometry(0.52, 0.045, 8, 18)),
+      shieldMat: this._track(
+        new THREE.MeshStandardMaterial({
+          color: 0x6ce8ff,
+          emissive: 0x1e9eff,
+          emissiveIntensity: 1.9,
+          transparent: true,
+          opacity: 0.88,
+          roughness: 0.2,
+        })
+      ),
+
+      boostCoreGeo: this._track(new THREE.OctahedronGeometry(0.38, 0)),
+      boostWingGeo: this._track(new THREE.ConeGeometry(0.18, 0.65, 4)),
+      boostMat: this._track(
+        new THREE.MeshStandardMaterial({
+          color: 0xff9d3b,
+          emissive: 0xff451a,
+          emissiveIntensity: 2.1,
+          roughness: 0.2,
+          metalness: 0.3,
+        })
+      ),
+    };
+  }
+
+  _createItemMesh(kind) {
+    const group = new THREE.Group();
+
+    if (kind === 'coin') {
+      const coin = new THREE.Mesh(this.shared.coinGeo, this.shared.coinMat);
+      coin.rotation.x = Math.PI / 2;
+      group.add(coin);
+    } else if (kind === 'shield') {
+      const core = new THREE.Mesh(this.shared.shieldCoreGeo, this.shared.shieldMat);
+      const ring = new THREE.Mesh(this.shared.shieldRingGeo, this.shared.shieldMat);
+      group.add(core, ring);
+    } else {
+      const core = new THREE.Mesh(this.shared.boostCoreGeo, this.shared.boostMat);
+      const top = new THREE.Mesh(this.shared.boostWingGeo, this.shared.boostMat);
+      top.position.y = 0.45;
+      const bot = new THREE.Mesh(this.shared.boostWingGeo, this.shared.boostMat);
+      bot.position.y = -0.45;
+      bot.rotation.x = Math.PI;
+      group.add(core, top, bot);
+    }
+
+    return {
+      kind,
+      group,
+      baseY: kind === 'coin' ? 0.95 : 1.15,
+      phase: Math.random() * Math.PI * 2,
+      collected: false,
+    };
+  }
+
+  _warmUpPools() {
+    for (let i = 0; i < 24; i++) {
+      this.pool.coin.push(this._createItemMesh('coin'));
+    }
+    for (let i = 0; i < 4; i++) {
+      this.pool.shield.push(this._createItemMesh('shield'));
+      this.pool.boost.push(this._createItemMesh('boost'));
+    }
+  }
+
+  _acquire(kind) {
+    const list = this.pool[kind];
+    const item = list.length > 0 ? list.pop() : this._createItemMesh(kind);
+    item.collected = false;
+    return item;
+  }
+
+  _release(item) {
+    this.scene.remove(item.group);
+    this.pool[item.kind].push(item);
+  }
+
+  _spawnCoinLine(safeLaneIdx, startZ, count = 4) {
+    const lx = CONFIG.LANES[safeLaneIdx];
+    for (let i = 0; i < count; i++) {
+      const item = this._acquire('coin');
+      item.baseY = 0.92;
+      item.phase = i * 0.45;
+      item.group.position.set(lx, item.baseY, startZ - i * 2.4);
+      this.scene.add(item.group);
+      this.activeItems.push(item);
+    }
+  }
+
+  _spawnPowerUp(kind, laneIdx, zPos) {
+    const item = this._acquire(kind);
+    item.baseY = 1.15;
+    item.phase = Math.random() * Math.PI * 2;
+    item.group.position.set(CONFIG.LANES[laneIdx], item.baseY, zPos);
+    this.scene.add(item.group);
+    this.activeItems.push(item);
+  }
+
+  /**
+   * Spawns coins/power-ups in safe lanes and checks pickup collection.
+   * @param {number} dt
+   * @param {number} speed
+   * @param {boolean} isPlaying
+   * @param {THREE.Box3} playerBox
+   * @param {(z: number) => number[]} [getSafeLanesAtZ]
+   */
+  update(dt, speed, isPlaying, playerBox, getSafeLanesAtZ = null) {
+    this.elapsed += dt;
+    if (!isPlaying || speed <= 0) return;
+
+    const spawnZ = -Math.max(62, speed * 4.0);
+
+    // Periodic coin lines
+    this.distanceSinceCoinWave += speed * dt;
+    if (this.distanceSinceCoinWave >= this.nextCoinWaveDist) {
+      this.distanceSinceCoinWave = 0;
+      this.nextCoinWaveDist = 14 + Math.random() * 10;
+
+      const safeLanes = getSafeLanesAtZ
+        ? getSafeLanesAtZ(spawnZ)
+        : [0, 1, 2];
+      if (safeLanes.length > 0) {
+        const chosenLane =
+          safeLanes[Math.floor(Math.random() * safeLanes.length)];
+        this._spawnCoinLine(chosenLane, spawnZ, 3 + Math.floor(Math.random() * 3));
+      }
+    }
+
+    // Periodic power-ups (Shield or Speed Boost)
+    this.distanceSincePowerUp += speed * dt;
+    if (this.distanceSincePowerUp >= this.nextPowerUpDist) {
+      this.distanceSincePowerUp = 0;
+      this.nextPowerUpDist = 42 + Math.random() * 24;
+
+      const safeLanes = getSafeLanesAtZ
+        ? getSafeLanesAtZ(spawnZ - 3)
+        : [0, 1, 2];
+      if (safeLanes.length > 0) {
+        const chosenLane =
+          safeLanes[Math.floor(Math.random() * safeLanes.length)];
+        const kind = Math.random() < 0.5 ? 'shield' : 'boost';
+        this._spawnPowerUp(kind, chosenLane, spawnZ - 3);
+      }
+    }
+
+    // Move, animate, collect, and recycle
+    for (let i = this.activeItems.length - 1; i >= 0; i--) {
+      const item = this.activeItems[i];
+      item.group.position.z += speed * dt;
+      item.group.rotation.y += dt * (item.kind === 'coin' ? 3.2 : 2.2);
+      item.group.position.y =
+        item.baseY + Math.sin(this.elapsed * 4.5 + item.phase) * 0.14;
+
+      const p = item.group.position;
+      if (!item.collected && Math.abs(p.z) < 1.35) {
+        const r = item.kind === 'coin' ? 0.55 : 0.72;
+        this._tempMin.set(p.x - r, p.y - r, p.z - r);
+        this._tempMax.set(p.x + r, p.y + r, p.z + r);
+        this._tempBox.set(this._tempMin, this._tempMax);
+
+        if (playerBox.intersectsBox(this._tempBox)) {
+          item.collected = true;
+          if (item.kind === 'coin') {
+            this.onCoin();
+          } else {
+            this.onPowerUp(item.kind);
+          }
+          this.activeItems.splice(i, 1);
+          this._release(item);
+          continue;
+        }
+      }
+
+      if (p.z > 10) {
+        this.activeItems.splice(i, 1);
+        this._release(item);
+      }
+    }
+  }
+
+  reset() {
+    while (this.activeItems.length > 0) {
+      const item = this.activeItems.pop();
+      this._release(item);
+    }
+    this.distanceSinceCoinWave = 0;
+    this.nextCoinWaveDist = 14;
+    this.distanceSincePowerUp = 0;
+    this.nextPowerUpDist = 42;
+  }
+
+  dispose() {
+    this.reset();
+    for (const item of this.disposables) {
+      if (item && typeof item.dispose === 'function') {
+        item.dispose();
+      }
+    }
+    this.disposables.length = 0;
+  }
+}

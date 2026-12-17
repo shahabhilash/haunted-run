@@ -38,7 +38,8 @@ export class ObstacleManager {
    *   onGhostSummon?: (type: string, label: string) => void,
    *   onObstacleTrigger?: (type: string) => void,
    *   onHit?: (severity: number, type: string) => void,
-   *   onDodge?: (type: string) => void
+   *   onDodge?: (type: string) => void,
+   *   onNearMiss?: (type: string) => void
    * }} [callbacks]
    */
   constructor(scene, callbacks = {}) {
@@ -47,6 +48,7 @@ export class ObstacleManager {
     this.onObstacleTrigger = callbacks.onObstacleTrigger || (() => {});
     this.onHit = callbacks.onHit || (() => {});
     this.onDodge = callbacks.onDodge || (() => {});
+    this.onNearMiss = callbacks.onNearMiss || (() => {});
 
     this.disposables = [];
     this.activeEvents = [];
@@ -744,6 +746,32 @@ export class ObstacleManager {
   }
 
   /**
+   * Returns lane indices [0, 1, 2] that are clear of obstacle boxes near zPos.
+   * Used by PickupManager to spawn coins and power-ups safely.
+   * @param {number} zPos
+   * @returns {number[]}
+   */
+  getSafeLanesAtZ(zPos) {
+    const safe = [];
+    for (let laneIdx = 0; laneIdx < CONFIG.LANES.length; laneIdx++) {
+      const lx = CONFIG.LANES[laneIdx];
+      let blocked = false;
+      for (const ev of this.activeEvents) {
+        if (Math.abs(ev.group.position.z - zPos) > 6.5) continue;
+        for (const box of ev.boxes) {
+          if (Math.abs(lx - box.x) <= box.halfW + 0.2) {
+            blocked = true;
+            break;
+          }
+        }
+        if (blocked) break;
+      }
+      if (!blocked) safe.push(laneIdx);
+    }
+    return safe;
+  }
+
+  /**
    * Advances obstacle scrolling, ScenarioManager spawning, animations, and AABB collision detection.
    * @param {number} dt
    * @param {number} speed
@@ -785,8 +813,8 @@ export class ObstacleManager {
 
       const evZ = ev.group.position.z;
 
-      // Collision check near player z=0
-      if (!ev.hit && !isInvulnerable) {
+      // Collision & near-miss check near player z=0
+      if (!ev.hit) {
         for (const box of ev.boxes) {
           const boxCenterZ = box.followMesh
             ? evZ + box.followMesh.position.z
@@ -805,19 +833,30 @@ export class ObstacleManager {
           );
           this._tempBox.set(this._tempMin, this._tempMax);
 
-          if (playerBox.intersectsBox(this._tempBox)) {
+          if (!isInvulnerable && playerBox.intersectsBox(this._tempBox)) {
             ev.hit = true;
             this.onHit(ev.severity, ev.type);
             break;
           }
+
+          // Check close-clearance near miss without colliding
+          if (!ev.nearMissCandidate) {
+            this._tempBox.expandByScalar(0.55);
+            if (playerBox.intersectsBox(this._tempBox)) {
+              ev.nearMissCandidate = true;
+            }
+          }
         }
       }
 
-      // Count clean dodge once obstacle clears behind player
+      // Count clean dodge (and near-miss bonus) once obstacle clears behind player
       if (!ev.hit && !ev.dodged && evZ > 2.2) {
         ev.dodged = true;
         this.dodgedCount += 1;
         this.onDodge(ev.type);
+        if (ev.nearMissCandidate) {
+          this.onNearMiss(ev.type);
+        }
       }
 
       // Safely remove from scene once behind camera

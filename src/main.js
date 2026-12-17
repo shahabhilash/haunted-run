@@ -13,7 +13,14 @@ const terrorVignette = document.getElementById('terror-vignette');
 const dreadFill = document.getElementById('dread-fill');
 const dreadStatus = document.getElementById('dread-status');
 const hudDistance = document.getElementById('hud-distance');
+const hudScore = document.getElementById('hud-score');
+const hudCombo = document.getElementById('hud-combo');
+const hudCoins = document.getElementById('hud-coins');
 const biomeBadge = document.getElementById('biome-badge');
+const shieldPill = document.getElementById('shield-pill');
+const shieldTime = document.getElementById('shield-time');
+const boostPill = document.getElementById('boost-pill');
+const boostTime = document.getElementById('boost-time');
 const eventAlertEl = document.getElementById('event-alert');
 const startBtn = document.getElementById('start-btn');
 const menuBtn = document.getElementById('menu-btn');
@@ -37,13 +44,42 @@ function updateUIForState(state) {
   }
 }
 
-function updateHud({ pressure, terrorIntensity, aiState, distance, dodged, eventAlert, biomeName }) {
+function updateHud({
+  pressure,
+  terrorIntensity,
+  aiState,
+  distance,
+  score,
+  coins,
+  multiplier,
+  chapter,
+  nearMisses,
+  dodged,
+  shieldTimer,
+  boostTimer,
+  eventAlert,
+  biomeName,
+}) {
   const pct = Math.round(pressure * 100);
   dreadFill.style.width = `${pct}%`;
   terrorVignette.style.opacity = terrorIntensity.toFixed(3);
   hudDistance.textContent = String(Math.floor(distance));
+  hudScore.textContent = score.toLocaleString();
+  hudCombo.textContent = `${multiplier}x`;
+  hudCoins.textContent = String(coins);
+
   if (biomeName) {
-    biomeBadge.textContent = biomeName;
+    biomeBadge.textContent = `Ch ${chapter} \u2022 ${biomeName}`;
+  }
+
+  shieldPill.classList.toggle('active', shieldTimer > 0);
+  if (shieldTimer > 0) {
+    shieldTime.textContent = `${shieldTimer.toFixed(1)}s`;
+  }
+
+  boostPill.classList.toggle('active', boostTimer > 0);
+  if (boostTimer > 0) {
+    boostTime.textContent = `${boostTimer.toFixed(1)}s`;
   }
 
   if (eventAlert) {
@@ -53,7 +89,7 @@ function updateHud({ pressure, terrorIntensity, aiState, distance, dodged, event
     eventAlertEl.classList.remove('visible');
   }
 
-  caughtSummary.textContent = `Survived ${Math.floor(distance)}m and dodged ${dodged} supernatural hazards.`;
+  caughtSummary.textContent = `Score ${score.toLocaleString()} \u2022 ${Math.floor(distance)}m \u2022 ${coins} Coins \u2022 Ch ${chapter} \u2022 ${dodged} Dodged (${nearMisses} Near Misses)`;
 
   if (aiState === 'hidden' || aiState === 'vanishing') {
     dreadStatus.textContent = 'Vanished...';

@@ -263,6 +263,80 @@ body {
   backdrop-filter: blur(6px);
 }
 
+.stat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.48rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--panel-border);
+  background: var(--panel-bg);
+  color: var(--text-bone);
+  font-size: 0.9rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  backdrop-filter: blur(6px);
+}
+
+.stat-label {
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.combo-tag {
+  padding: 0.1rem 0.35rem;
+  border-radius: 5px;
+  background: rgba(255, 140, 50, 0.2);
+  color: var(--ember);
+  font-size: 0.72rem;
+}
+
+.coin-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff2a8, #e69d18);
+  box-shadow: 0 0 8px rgba(255, 211, 90, 0.65);
+}
+
+.powerup-bar {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  padding: 0 0.25rem;
+}
+
+.powerup-pill {
+  display: none;
+  padding: 0.32rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  backdrop-filter: blur(6px);
+}
+
+.powerup-pill.active {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.shield-pill {
+  border: 1px solid rgba(108, 232, 255, 0.5);
+  background: rgba(12, 32, 48, 0.78);
+  color: #8cf0ff;
+}
+
+.boost-pill {
+  border: 1px solid rgba(255, 157, 59, 0.55);
+  background: rgba(46, 20, 10, 0.8);
+  color: #ffbd70;
+}
+
 .distance-pill {
   padding: 0.5rem 0.8rem;
   border-radius: 8px;

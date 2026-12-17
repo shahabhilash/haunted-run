@@ -10,6 +10,22 @@ export const CONFIG = {
   SEGMENT_COUNT: 7,
   BIOME_SPAN_METERS: 110,
 
+  // Progression, Scoring, Combo & Power-Ups (strictly in-memory)
+  PROGRESSION: {
+    SCORE_PER_METER: 10,
+    COIN_VALUE: 50,
+    DODGE_BONUS: 25,
+    NEAR_MISS_BONUS: 120,
+    CHAPTER_BONUS: 300,
+    MILESTONE_METERS: [100, 250, 500, 750, 1000],
+    MAX_COMBO_MULTIPLIER: 5,
+    COMBO_STEP_PER_MULTIPLIER: 4,
+    SHIELD_DURATION: 9.0,
+    BOOST_DURATION: 5.0,
+    BOOST_SPEED_BONUS: 5.5,
+    CHASE_SEQUENCE_DURATION: 6.5,
+  },
+
   // Player movement & physics
   RUN_SPEED: 11.5,
   MAX_RUN_SPEED: 19.5,

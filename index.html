@@ -58,11 +58,28 @@
             </div>
           </div>
           <div class="hud-right-group">
-            <div id="biome-badge" class="biome-badge">Cursed Temple</div>
+            <div id="biome-badge" class="biome-badge">Ch 1 &bull; Cursed Temple</div>
+            <div class="stat-pill" aria-label="Score">
+              <span class="stat-label">Score</span>
+              <span id="hud-score">0</span>
+              <span id="hud-combo" class="combo-tag">1x</span>
+            </div>
+            <div class="stat-pill coin-pill" aria-label="Coins">
+              <span class="coin-dot" aria-hidden="true"></span>
+              <span id="hud-coins">0</span>
+            </div>
             <div class="distance-pill" aria-label="Distance Run">
               <span id="hud-distance">0</span><span class="unit">m</span>
             </div>
             <button id="menu-btn" class="btn-hud" type="button">Menu</button>
+          </div>
+        </div>
+        <div id="powerup-bar" class="powerup-bar" aria-live="polite">
+          <div id="shield-pill" class="powerup-pill shield-pill">
+            Shield <span id="shield-time">0s</span>
+          </div>
+          <div id="boost-pill" class="powerup-pill boost-pill">
+            Boost <span id="boost-time">0s</span>
           </div>
         </div>
         <div id="event-alert" class="event-alert" aria-live="polite"></div>

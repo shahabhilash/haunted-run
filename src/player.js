@@ -212,6 +212,33 @@ export class Player {
     rightBoot.castShadow = true;
     this.rightLeg.add(rightLegMesh, rightBoot);
     this.rig.add(this.rightLeg);
+
+    // Shield Protection Aura (visible only when Shield power-up is active)
+    const shieldGeo = this._track(new THREE.SphereGeometry(1.18, 16, 14));
+    this.shieldMat = this._track(
+      new THREE.MeshBasicMaterial({
+        color: 0x6ce8ff,
+        transparent: true,
+        opacity: 0.2,
+        wireframe: true,
+      })
+    );
+    this.shieldAura = new THREE.Mesh(shieldGeo, this.shieldMat);
+    this.shieldAura.position.y = 1.08;
+    this.shieldAura.visible = false;
+    this.group.add(this.shieldAura);
+
+    this.hasShieldVisual = false;
+    this.hasBoostVisual = false;
+  }
+
+  /**
+   * Updates active power-up visuals (Shield ward and Speed Boost flare).
+   */
+  setPowerUpVisuals({ hasShield, hasBoost }) {
+    this.hasShieldVisual = hasShield;
+    this.hasBoostVisual = hasBoost;
+    this.shieldAura.visible = hasShield;
   }
 
   moveLeft() {
@@ -339,9 +366,18 @@ export class Player {
       1 - Math.exp(-14 * dt)
     );
 
-    // Subtle lantern warmth flicker
+    // Subtle lantern warmth flicker (intensifies during Speed Boost)
+    const baseLantern = this.hasBoostVisual ? 5.6 : 3.3;
     this.lanternLight.intensity =
-      3.3 + Math.sin(this.animTime * 9.5) * 0.35;
+      baseLantern + Math.sin(this.animTime * 9.5) * 0.35;
+    this.lanternLight.color.setHex(
+      this.hasBoostVisual ? 0xffd26b : CONFIG.COLORS.LANTERN_WARM
+    );
+
+    if (this.hasShieldVisual) {
+      this.shieldAura.rotation.y += dt * 1.8;
+      this.shieldAura.scale.setScalar(1 + Math.sin(this.animTime * 6) * 0.04);
+    }
 
     if (isPlaying) {
       this.distanceRun += CONFIG.RUN_SPEED * dt;

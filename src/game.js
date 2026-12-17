@@ -3,6 +3,7 @@ import { HauntedScene } from './scene.js';
 import { Player } from './player.js';
 import { Ghost } from './ghost.js';
 import { ObstacleManager } from './obstacles.js';
+import { PickupManager } from './pickups.js';
 import { SoundEffects } from './audio.js';
 
 export class Game {
@@ -36,15 +37,6 @@ export class Game {
     this.activeTouchId = null;
     this.swipeHandled = false;
 
-    this.currentSpeed = CONFIG.RUN_SPEED;
-    this.distance = 0;
-    this.currentBiomeId = CONFIG.BIOMES[0].id;
-    this.currentBiomeName = CONFIG.BIOMES[0].name;
-    this.hitCooldownTimer = 0;
-    this.hitFlash = 0;
-    this.eventAlert = null;
-    this.eventAlertTimer = 0;
-
     this.audio = new SoundEffects();
     this.hauntedScene = new HauntedScene(canvas);
     this.player = new Player();
@@ -56,20 +48,52 @@ export class Game {
       onGhostSummon: (_type, label) => {
         this.ghost.notifySummon();
         this.audio.playWarning();
-        this.eventAlert = label;
-        this.eventAlertTimer = 1.9;
+        if (this.chaseSequenceTimer <= 0) {
+          this.eventAlert = label;
+          this.eventAlertTimer = 1.9;
+        }
       },
       onObstacleTrigger: (type) => this._playObstacleSound(type),
-      onHit: (severity) => {
-        this.hitCooldownTimer = 1.1;
-        this.hitFlash = 1.0;
-        this.audio.playStumble();
-        this.ghost.registerMistake(severity);
-      },
+      onHit: (severity) => this._handleObstacleHit(severity),
       onDodge: () => {
+        this.combo += 1;
+        this.score += CONFIG.PROGRESSION.DODGE_BONUS * this.getMultiplier();
         this.ghost.registerCleanDodge(0.045);
       },
+      onNearMiss: () => {
+        this.combo += 2;
+        this.nearMisses += 1;
+        const pts = CONFIG.PROGRESSION.NEAR_MISS_BONUS * this.getMultiplier();
+        this.score += pts;
+        this.audio.playNearMiss();
+        this.ghost.registerCleanDodge(0.05);
+        this.eventAlert = `Near Miss! +${pts}`;
+        this.eventAlertTimer = 1.4;
+      },
     });
+
+    this.pickups = new PickupManager(this.hauntedScene.scene, {
+      onCoin: () => {
+        this.coins += 1;
+        this.score += CONFIG.PROGRESSION.COIN_VALUE * this.getMultiplier();
+        this.audio.playCoin();
+        this.ghost.registerCleanDodge(0.015);
+      },
+      onPowerUp: (kind) => {
+        this.audio.playPowerUp();
+        if (kind === 'shield') {
+          this.shieldTimer = CONFIG.PROGRESSION.SHIELD_DURATION;
+          this.eventAlert = 'Shield Ward Active!';
+        } else {
+          this.boostTimer = CONFIG.PROGRESSION.BOOST_DURATION;
+          this.ghost.registerCleanDodge(0.16);
+          this.eventAlert = 'Spectral Speed Boost!';
+        }
+        this.eventAlertTimer = 2.0;
+      },
+    });
+
+    this._resetRunStats();
 
     this._onResize = this._handleResize.bind(this);
     this._onKeyDown = this._handleKeyDown.bind(this);
@@ -132,11 +156,64 @@ export class Game {
     }
   }
 
+  /**
+   * Resets all temporary in-memory progression metrics (never saved).
+   */
+  _resetRunStats() {
+    this.currentSpeed = CONFIG.RUN_SPEED;
+    this.distance = 0;
+    this.score = 0;
+    this.coins = 0;
+    this.combo = 0;
+    this.nearMisses = 0;
+    this.chapter = 1;
+    this.nextMilestoneIndex = 0;
+    this.nextRepeatMilestone = 1500;
+    this.shieldTimer = 0;
+    this.boostTimer = 0;
+    this.chaseSequenceTimer = 0;
+    this.currentBiomeId = CONFIG.BIOMES[0].id;
+    this.currentBiomeName = CONFIG.BIOMES[0].name;
+    this.hitCooldownTimer = 0;
+    this.hitFlash = 0;
+    this.eventAlert = null;
+    this.eventAlertTimer = 0;
+  }
+
+  getMultiplier() {
+    const comboMult = Math.min(
+      CONFIG.PROGRESSION.MAX_COMBO_MULTIPLIER,
+      1 + Math.floor(this.combo / CONFIG.PROGRESSION.COMBO_STEP_PER_MULTIPLIER)
+    );
+    return this.boostTimer > 0 ? comboMult * 2 : comboMult;
+  }
+
+  _handleObstacleHit(severity) {
+    if (this.shieldTimer > 0) {
+      // Shield absorbs the impact with zero chase pressure or combo loss
+      this.shieldTimer = 0;
+      this.hitCooldownTimer = 1.1;
+      this.audio.playShieldBreak();
+      this.eventAlert = 'Shield Absorbed Impact!';
+      this.eventAlertTimer = 1.6;
+      return;
+    }
+
+    this.combo = 0;
+    this.hitCooldownTimer = 1.1;
+    this.hitFlash = 1.0;
+    this.audio.playStumble();
+    this.ghost.registerMistake(severity);
+  }
+
   setMenuReady() {
     this.state = 'menu';
+    this._resetRunStats();
     this.player.reset();
+    this.player.setPowerUpVisuals({ hasShield: false, hasBoost: false });
     this.ghost.reset();
     this.obstacles.reset();
+    this.pickups.reset();
     this.onStateChange(this.state);
   }
 
@@ -145,18 +222,12 @@ export class Game {
     if (document.activeElement && typeof document.activeElement.blur === 'function') {
       document.activeElement.blur();
     }
-    this.currentSpeed = CONFIG.RUN_SPEED;
-    this.distance = 0;
-    this.currentBiomeId = CONFIG.BIOMES[0].id;
-    this.currentBiomeName = CONFIG.BIOMES[0].name;
-    this.hitCooldownTimer = 0;
-    this.hitFlash = 0;
-    this.eventAlert = null;
-    this.eventAlertTimer = 0;
-
+    this._resetRunStats();
     this.player.reset();
+    this.player.setPowerUpVisuals({ hasShield: false, hasBoost: false });
     this.ghost.reset();
     this.obstacles.reset();
+    this.pickups.reset();
     this.hauntedScene.reset();
     this.state = 'playing';
     this.onStateChange(this.state);
@@ -164,16 +235,12 @@ export class Game {
 
   returnToMenu() {
     this.state = 'menu';
-    this.currentSpeed = CONFIG.RUN_SPEED;
-    this.distance = 0;
-    this.currentBiomeId = CONFIG.BIOMES[0].id;
-    this.currentBiomeName = CONFIG.BIOMES[0].name;
-    this.eventAlert = null;
-    this.eventAlertTimer = 0;
-
+    this._resetRunStats();
     this.player.reset();
+    this.player.setPowerUpVisuals({ hasShield: false, hasBoost: false });
     this.ghost.reset();
     this.obstacles.reset();
+    this.pickups.reset();
     this.hauntedScene.reset();
     this.onStateChange(this.state);
   }
@@ -322,9 +389,17 @@ export class Game {
         CONFIG.MAX_RUN_SPEED,
         this.currentSpeed + CONFIG.SPEED_RAMP_PER_SEC * dt
       );
-      this.distance += this.currentSpeed * dt;
+      const effectiveSpeed =
+        this.currentSpeed +
+        (this.boostTimer > 0 ? CONFIG.PROGRESSION.BOOST_SPEED_BONUS : 0);
+      const stepDist = effectiveSpeed * dt;
+      this.distance += stepDist;
+      this.score +=
+        stepDist * CONFIG.PROGRESSION.SCORE_PER_METER * this.getMultiplier();
     }
 
+    if (this.shieldTimer > 0) this.shieldTimer = Math.max(0, this.shieldTimer - dt);
+    if (this.boostTimer > 0) this.boostTimer = Math.max(0, this.boostTimer - dt);
     if (this.hitCooldownTimer > 0) {
       this.hitCooldownTimer = Math.max(0, this.hitCooldownTimer - dt);
     }
@@ -338,35 +413,87 @@ export class Game {
       }
     }
 
+    // Chapter progression & intense chase sequences
     const activeBiome = this.hauntedScene.environment.getBiomeAtDistance(
       this.distance
     );
-    if (isPlaying && activeBiome.id !== this.currentBiomeId) {
+    const computedChapter =
+      1 + Math.floor(this.distance / CONFIG.BIOME_SPAN_METERS);
+    if (isPlaying && computedChapter > this.chapter) {
+      this.chapter = computedChapter;
       this.currentBiomeId = activeBiome.id;
       this.currentBiomeName = activeBiome.name;
-      this.eventAlert = `Entering ${activeBiome.name}`;
-      this.eventAlertTimer = 2.4;
+      this.chaseSequenceTimer = CONFIG.PROGRESSION.CHASE_SEQUENCE_DURATION;
+      this.score += CONFIG.PROGRESSION.CHAPTER_BONUS * this.getMultiplier();
+      this.audio.playMilestone();
+      this.ghost.registerMistake(0.14);
+      this.eventAlert = `Chapter ${this.chapter}: ${activeBiome.name} — Chase Surge!`;
+      this.eventAlertTimer = 3.0;
     }
 
-    const speed = isPlaying && !isCatchSequence ? this.currentSpeed : 0;
+    // Distance milestone bonuses
+    const milestones = CONFIG.PROGRESSION.MILESTONE_METERS;
+    if (isPlaying) {
+      const targetMilestone =
+        this.nextMilestoneIndex < milestones.length
+          ? milestones[this.nextMilestoneIndex]
+          : this.nextRepeatMilestone;
+      if (this.distance >= targetMilestone) {
+        if (this.nextMilestoneIndex < milestones.length) {
+          this.nextMilestoneIndex += 1;
+        } else {
+          this.nextRepeatMilestone += 500;
+        }
+        const bonus = 200 * this.getMultiplier();
+        this.score += bonus;
+        this.audio.playMilestone();
+        if (this.chaseSequenceTimer <= 0) {
+          this.eventAlert = `${targetMilestone}m Milestone! +${bonus}`;
+          this.eventAlertTimer = 2.2;
+        }
+      }
+    }
 
+    if (this.chaseSequenceTimer > 0) {
+      this.chaseSequenceTimer = Math.max(0, this.chaseSequenceTimer - dt);
+    }
+
+    const activeSpeed =
+      isPlaying && !isCatchSequence
+        ? this.currentSpeed +
+          (this.boostTimer > 0 ? CONFIG.PROGRESSION.BOOST_SPEED_BONUS : 0)
+        : 0;
+
+    this.player.setPowerUpVisuals({
+      hasShield: this.shieldTimer > 0,
+      hasBoost: this.boostTimer > 0,
+    });
     this.player.update(dt, isPlaying && !isCatchSequence);
     const playerBox = this.player.getCollisionBounds();
 
+    const isInvulnerable = this.hitCooldownTimer > 0 || this.boostTimer > 0;
     this.obstacles.update(
       dt,
-      speed,
+      activeSpeed,
       isPlaying && !isCatchSequence,
       this.distance,
       playerBox,
-      this.hitCooldownTimer > 0,
+      isInvulnerable,
       this.currentBiomeId
+    );
+
+    this.pickups.update(
+      dt,
+      activeSpeed,
+      isPlaying && !isCatchSequence,
+      playerBox,
+      (z) => this.obstacles.getSafeLanesAtZ(z)
     );
 
     this.ghost.update(dt, isPlaying, this.player.group.position);
     this.hauntedScene.update(
       dt,
-      speed,
+      activeSpeed,
       isPlaying,
       this.player.group.position,
       this.ghost.shakeIntensity,
@@ -376,11 +503,24 @@ export class Game {
 
     this.onHudUpdate({
       pressure: this.ghost.pressure,
-      terrorIntensity: Math.max(this.ghost.terrorIntensity, this.hitFlash * 0.85),
+      terrorIntensity: Math.max(
+        this.ghost.terrorIntensity,
+        this.hitFlash * 0.85,
+        this.chaseSequenceTimer > 0 ? 0.45 : 0
+      ),
       aiState: this.ghost.aiState,
       aggression: this.ghost.aggression,
       distance: this.distance,
+      score: Math.floor(this.score),
+      coins: this.coins,
+      combo: this.combo,
+      multiplier: this.getMultiplier(),
+      chapter: this.chapter,
+      nearMisses: this.nearMisses,
       dodged: this.obstacles.dodgedCount,
+      shieldTimer: this.shieldTimer,
+      boostTimer: this.boostTimer,
+      chaseActive: this.chaseSequenceTimer > 0,
       eventAlert: this.eventAlert,
       hitFlash: this.hitFlash,
       biomeName: this.currentBiomeName,
@@ -408,6 +548,7 @@ export class Game {
     this.player.dispose();
     this.ghost.dispose();
     this.obstacles.dispose();
+    this.pickups.dispose();
     this.hauntedScene.dispose();
     this.audio.dispose();
   }
