@@ -44,6 +44,7 @@ const pauseRestartBtn = document.getElementById('pause-restart-btn');
 const pauseMenuBtn = document.getElementById('pause-menu-btn');
 const hudGfxBtn = document.getElementById('hud-gfx-btn');
 const gfxButtons = Array.from(document.querySelectorAll('.gfx-btn'));
+const volumeSliders = Array.from(document.querySelectorAll('.vol-slider'));
 const retryBtn = document.getElementById('retry-btn');
 const caughtMenuBtn = document.getElementById('caught-menu-btn');
 const errorScreen = document.getElementById('error-screen');
@@ -76,6 +77,15 @@ function syncSoundUI(muted) {
   menuSoundBtn.setAttribute('aria-pressed', muted ? 'true' : 'false');
   pauseSoundBtn.textContent = label;
   pauseSoundBtn.classList.toggle('muted', muted);
+}
+
+function syncVolumeSliders(volumes) {
+  for (const slider of volumeSliders) {
+    const channel = slider.dataset.vol;
+    if (channel && typeof volumes[channel] === 'number') {
+      slider.value = String(Math.round(volumes[channel] * 100));
+    }
+  }
 }
 
 function syncGraphicsUI(level) {
@@ -260,6 +270,18 @@ function bootstrap() {
   });
 
   syncSoundUI(game.isMuted());
+  syncVolumeSliders(game.getVolumes());
+
+  for (const slider of volumeSliders) {
+    slider.addEventListener('input', () => {
+      const val = Number(slider.value) / 100;
+      const channel = slider.dataset.vol;
+      if (channel === 'master') game.setMasterVolume(val);
+      else if (channel === 'music') game.setMusicVolume(val);
+      else if (channel === 'sfx') game.setSfxVolume(val);
+      syncVolumeSliders(game.getVolumes());
+    });
+  }
 
   for (const btn of gfxButtons) {
     btn.addEventListener('click', () => {

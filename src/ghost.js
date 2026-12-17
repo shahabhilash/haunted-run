@@ -6,8 +6,9 @@ import { CONFIG } from './config.js';
  * Built with original procedural geometry, animations, and pooled mist trails.
  */
 export class Ghost {
-  constructor() {
+  constructor({ onStateEvent = null } = {}) {
     this.id = 'hunter';
+    this.onStateEvent = onStateEvent;
     this.displayName = 'The Hunter';
     this.group = new THREE.Group();
     this.rig = new THREE.Group();
@@ -265,6 +266,7 @@ export class Ghost {
   _triggerVanish() {
     this.aiState = 'vanishing';
     this.stateTimer = 0.65;
+    if (this.onStateEvent) this.onStateEvent('vanish', this.group.position.x);
   }
 
   _triggerReappear() {
@@ -276,12 +278,14 @@ export class Ghost {
     this.group.position.x = this.lateralSide * 1.65;
     this.opacity = 0.15;
     this.shakeIntensity = Math.max(this.shakeIntensity, 0.42);
+    if (this.onStateEvent) this.onStateEvent('reappear', this.group.position.x);
   }
 
   _triggerLunge() {
     this.aiState = 'lunging';
     this.stateTimer = 1.05;
     this.shakeIntensity = Math.max(this.shakeIntensity, 0.48);
+    if (this.onStateEvent) this.onStateEvent('lunge', this.group.position.x);
   }
 
   _triggerCatchAttack() {

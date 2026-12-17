@@ -27,6 +27,8 @@ export class Player {
     this.landingTimer = 0;
     this.stumbleTimer = 0;
     this.shootTimer = 0;
+    this.justLanded = false;
+    this.lastLandWasFast = false;
     this.distanceRun = 0;
 
     // Reusable collision box to avoid per-frame allocations
@@ -350,6 +352,8 @@ export class Player {
     this.landingTimer = 0;
     this.stumbleTimer = 0;
     this.shootTimer = 0;
+    this.justLanded = false;
+    this.lastLandWasFast = false;
     this.distanceRun = 0;
     this.animTime = 0;
   }
@@ -360,6 +364,8 @@ export class Player {
    */
   update(dt, isPlaying) {
     this.animTime += dt;
+    this.justLanded = false;
+    this.lastLandWasFast = false;
 
     // Smooth lateral lane transition with exact center snap (zero drift)
     const dx = this.targetX - this.group.position.x;
@@ -417,6 +423,8 @@ export class Player {
           this.isJumping = false;
           this.fastFalling = false;
           this.landingTimer = 0.14;
+          this.justLanded = true;
+          this.lastLandWasFast = wasFastFalling;
 
           // Consume buffered actions immediately on landing
           if (this.jumpBufferTimer > 0) {

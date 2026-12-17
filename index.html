@@ -48,6 +48,20 @@
               Sound: On
             </button>
           </div>
+          <div class="audio-mixer" role="group" aria-label="Audio Volume Controls">
+            <label class="mixer-row">
+              <span>Master</span>
+              <input class="vol-slider" data-vol="master" type="range" min="0" max="100" value="85" aria-label="Master Volume" />
+            </label>
+            <label class="mixer-row">
+              <span>Music</span>
+              <input class="vol-slider" data-vol="music" type="range" min="0" max="100" value="78" aria-label="Music Volume" />
+            </label>
+            <label class="mixer-row">
+              <span>Effects</span>
+              <input class="vol-slider" data-vol="sfx" type="range" min="0" max="100" value="88" aria-label="Effects Volume" />
+            </label>
+          </div>
           <p class="controls-hint">
             Desktop: A/D or Arrows &bull; Space/W/Up Jump &bull; S/Down Slide &bull; E/F Shoot<br />
             Mobile: Swipe Left / Right / Up / Down &bull; Tap Shoot Button
@@ -128,6 +142,20 @@
           <p class="menu-subtitle">The entity waits just beyond the lantern light.</p>
           <button id="resume-btn" class="btn-primary" type="button">Resume</button>
           <button id="pause-sound-btn" class="btn-secondary" type="button">Sound: On</button>
+          <div class="audio-mixer pause-mixer" role="group" aria-label="Audio Volume Controls">
+            <label class="mixer-row">
+              <span>Master</span>
+              <input class="vol-slider" data-vol="master" type="range" min="0" max="100" value="85" aria-label="Master Volume" />
+            </label>
+            <label class="mixer-row">
+              <span>Music</span>
+              <input class="vol-slider" data-vol="music" type="range" min="0" max="100" value="78" aria-label="Music Volume" />
+            </label>
+            <label class="mixer-row">
+              <span>Effects</span>
+              <input class="vol-slider" data-vol="sfx" type="range" min="0" max="100" value="88" aria-label="Effects Volume" />
+            </label>
+          </div>
           <button id="pause-restart-btn" class="btn-secondary" type="button">Restart</button>
           <button id="pause-menu-btn" class="btn-secondary" type="button">Main Menu</button>
         </div>

@@ -266,6 +266,50 @@ body {
   color: #fff2e2;
 }
 
+.audio-mixer {
+  margin-top: 0.75rem;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.55rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid var(--panel-border);
+  background: rgba(12, 16, 26, 0.72);
+}
+
+.pause-mixer {
+  grid-template-columns: 1fr;
+  gap: 0.42rem;
+}
+
+.mixer-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.pause-mixer .mixer-row {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.vol-slider {
+  width: 100%;
+  accent-color: #d94a58;
+  cursor: pointer;
+}
+
+.pause-mixer .vol-slider {
+  max-width: 190px;
+}
+
 .controls-hint {
   margin-top: 1.15rem;
   font-size: 0.82rem;

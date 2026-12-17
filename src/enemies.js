@@ -930,6 +930,12 @@ export class EnemyManager {
     return null;
   }
 
+  hasActiveType(enemyId) {
+    return this.activeEnemies.some(
+      (enemy) => enemy.id === enemyId && !enemy.dissolving
+    );
+  }
+
   reset() {
     while (this.activeEnemies.length > 0) {
       const enemy = this.activeEnemies.pop();

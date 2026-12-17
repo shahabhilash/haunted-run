@@ -1176,8 +1176,47 @@ export class ObstacleManager {
         ev.type === 'broken_stairs')
     ) {
       ev.triggerSoundPlayed = true;
-      this.onObstacleTrigger(ev.type);
+      this.onObstacleTrigger(ev.type, ev.boxes[0]?.x ?? 0);
     }
+  }
+
+  /**
+   * Resolves the current running ground surface material ('stone', 'dirt', 'wood', 'metal', 'water')
+   * for surface-adaptive player footsteps, slides, and landings.
+   */
+  getSurfaceAt(playerX, playerZ, biomeId, distance = 0) {
+    for (const ev of this.activeEvents) {
+      if (Math.abs(ev.group.position.z - playerZ) <= 5.5) {
+        if (ev.type === 'broken_bridge' || ev.type === 'falling_wood_bridge') {
+          return 'wood';
+        }
+        if (ev.type === 'hanging_chains' || ev.type === 'ancient_gate') {
+          return 'metal';
+        }
+      }
+    }
+
+    if (this.activeRoute === 'center') return 'wood';
+    if (this.activeRoute === 'left' && Math.floor(distance / 22) % 2 === 1) {
+      return 'metal';
+    }
+
+    if (biomeId === 'forbidden_cave' && Math.floor(distance / 28) % 3 === 1) {
+      return 'water';
+    }
+    if (biomeId === 'haunted_forest') {
+      if (Math.floor(distance / 32) % 4 === 2 && playerX >= -0.6) {
+        return 'water';
+      }
+      return 'dirt';
+    }
+    if (biomeId === 'dead_village') {
+      return Math.floor(distance / 24) % 3 === 1 ? 'wood' : 'dirt';
+    }
+    if (biomeId === 'haunted_palace' && Math.floor(distance / 30) % 4 === 0) {
+      return 'metal';
+    }
+    return 'stone';
   }
 
   getSafeLanesAtZ(zPos) {

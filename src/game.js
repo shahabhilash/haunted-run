@@ -42,7 +42,18 @@ export class Game {
     this.audio = new SoundEffects();
     this.hauntedScene = new HauntedScene(canvas);
     this.player = new Player();
-    this.ghost = new Ghost();
+    this.ghost = new Ghost({
+      onStateEvent: (evt, gx) => {
+        const pan = Math.max(-0.8, Math.min(0.8, (gx || 0) / 2.2));
+        if (evt === 'vanish') {
+          this.audio.playGhostVanish(pan);
+        } else if (evt === 'reappear') {
+          this.audio.playGhostReappear(pan);
+        } else if (evt === 'lunge') {
+          this.audio.playGhostLunge(pan);
+        }
+      },
+    });
     this.hauntedScene.scene.add(this.player.group);
     this.hauntedScene.scene.add(this.ghost.group);
 
@@ -55,7 +66,7 @@ export class Game {
           this.eventAlertTimer = 1.9;
         }
       },
-      onObstacleTrigger: (type) => this._playObstacleSound(type),
+      onObstacleTrigger: (type, obsX) => this._playObstacleSound(type, obsX),
       onHit: (severity) => this._handleObstacleHit(severity),
       onDodge: () => {
         this.combo += 1;
@@ -86,7 +97,7 @@ export class Game {
       onCoin: () => {
         this.coins += 1;
         this.score += CONFIG.PROGRESSION.COIN_VALUE * this.getMultiplier();
-        this.audio.playCoin();
+        this.audio.playCoin(this.player.group.position.x / 3.5);
         this.ghost.registerCleanDodge(0.015);
       },
       onPowerUp: (kind) => {
@@ -105,7 +116,7 @@ export class Game {
         const prev = this.ammo;
         this.ammo = Math.min(this.maxAmmo, this.ammo + amount);
         this.ammoEmptyFlash = 0;
-        this.audio.playAmmoPickup();
+        this.audio.playAmmoPickup(this.player.group.position.x / 3.5);
         const gained = this.ammo - prev;
         if (this.chaseSequenceTimer <= 0) {
           this.eventAlert =
@@ -179,37 +190,47 @@ export class Game {
     this.rafId = requestAnimationFrame(this._tick);
   }
 
-  _playObstacleSound(type) {
+  _playObstacleSound(type, obsX = 0) {
+    const pan = Math.max(-0.8, Math.min(0.8, (obsX || 0) / 3.5));
     switch (type) {
       case 'fire_wall':
-        this.audio.playFireWall();
+        this.audio.playFireWall(pan);
+        break;
+      case 'rolling_stone':
+        this.audio.playFallingRocks(pan);
+        break;
+      case 'broken_bridge':
+      case 'falling_wood_bridge':
+        this.audio.playBreakingBridge(pan);
+        break;
+      case 'hanging_chains':
+        this.audio.playChainsMoving(pan);
+        break;
+      case 'collapsing_tunnel':
+      case 'ancient_gate':
+      case 'narrow_passage':
+        this.audio.playTunnelCollapse(pan);
         break;
       case 'falling_pillar':
-      case 'collapsing_tunnel':
-      case 'rolling_stone':
-      case 'ancient_gate':
       case 'collapsing_platform':
       case 'cracked_road':
       case 'broken_stairs':
-        this.audio.playStoneCrash();
+        this.audio.playStoneCrash(pan);
         break;
       case 'falling_tree':
-      case 'falling_wood_bridge':
-        this.audio.playTreeCrack();
+        this.audio.playTreeCrack(pan);
         break;
       case 'shadow_barrier':
       case 'flying_spirits':
       case 'ghost_block':
-      case 'hanging_chains':
-      case 'narrow_passage':
-        this.audio.playShadowWhoosh();
+        this.audio.playShadowWhoosh(pan);
         break;
       case 'ghost_hands':
       case 'underground_crystal':
-        this.audio.playGhostHands();
+        this.audio.playGhostHands(pan);
         break;
       case 'fog_attack':
-        this.audio.playFogAttack();
+        this.audio.playFogAttack(pan);
         break;
       default:
         break;
@@ -301,7 +322,7 @@ export class Game {
     this.ammo -= 1;
     this.fireCooldownTimer = CONFIG.COMBAT.FIRE_COOLDOWN;
     this.player.triggerShoot();
-    this.audio.playShoot();
+    this.audio.playShoot(this.player.group.position.x / 3.5);
     this.projectiles.fire(
       this.player.group.position.x,
       this.player.group.position.y + (this.player.isSliding ? 0.85 : 1.32),
@@ -402,6 +423,41 @@ export class Game {
     return this.audio.muted;
   }
 
+  unlockAudio() {
+    this.audio.unlock();
+  }
+
+  setMasterVolume(vol) {
+    this.audio.unlock();
+    return this.audio.setMasterVolume(vol);
+  }
+
+  setMusicVolume(vol) {
+    this.audio.unlock();
+    return this.audio.setMusicVolume(vol);
+  }
+
+  setSfxVolume(vol) {
+    this.audio.unlock();
+    return this.audio.setSfxVolume(vol);
+  }
+
+  getVolumes() {
+    return this.audio.getVolumes();
+  }
+
+  _getCurrentSurface() {
+    if (!this.obstacles || typeof this.obstacles.getSurfaceAt !== 'function') {
+      return 'stone';
+    }
+    return this.obstacles.getSurfaceAt(
+      this.player.group.position.x,
+      0,
+      this.currentBiomeId,
+      this.distance
+    );
+  }
+
   returnToMenu() {
     this.state = 'menu';
     this.audio.setPaused(false);
@@ -451,12 +507,16 @@ export class Game {
       } else if (code === 'ArrowRight' || code === 'KeyD') {
         this._handleLaneMove(1);
       } else if (code === 'Space' || code === 'ArrowUp' || code === 'KeyW') {
+        const surf = this._getCurrentSurface ? this._getCurrentSurface() : 'stone';
+        const pan = this.player.group.position.x / 3.5;
         this.player.jump();
-        this.audio.playJump();
+        this.audio.playJump(surf, pan);
         this.ghost.registerCleanDodge(0.02);
       } else if (code === 'ArrowDown' || code === 'KeyS') {
+        const surf = this._getCurrentSurface ? this._getCurrentSurface() : 'stone';
+        const pan = this.player.group.position.x / 3.5;
         this.player.slide();
-        this.audio.playSlide();
+        this.audio.playSlide(surf, pan);
         this.ghost.registerCleanDodge(0.02);
       } else if (code === 'KeyE' || code === 'KeyF') {
         event.preventDefault();
@@ -522,12 +582,16 @@ export class Game {
         this._handleLaneMove(1);
       }
     } else if (dy < 0) {
+      const surf = this._getCurrentSurface ? this._getCurrentSurface() : 'stone';
+      const pan = this.player.group.position.x / 3.5;
       this.player.jump();
-      this.audio.playJump();
+      this.audio.playJump(surf, pan);
       this.ghost.registerCleanDodge(0.02);
     } else {
+      const surf = this._getCurrentSurface ? this._getCurrentSurface() : 'stone';
+      const pan = this.player.group.position.x / 3.5;
       this.player.slide();
-      this.audio.playSlide();
+      this.audio.playSlide(surf, pan);
       this.ghost.registerCleanDodge(0.02);
     }
 
@@ -678,6 +742,14 @@ export class Game {
       hasBoost: this.boostTimer > 0,
     });
     this.player.update(dt, isPlaying && !isCatchSequence);
+    const currentSurface = this._getCurrentSurface();
+    if (this.player.justLanded && isPlaying && !isCatchSequence) {
+      this.audio.playLand(
+        this.player.lastLandWasFast,
+        currentSurface,
+        this.player.group.position.x / 3.5
+      );
+    }
     const playerBox = this.player.getCollisionBounds();
 
     const isInvulnerable = this.hitCooldownTimer > 0 || this.boostTimer > 0;
@@ -729,12 +801,12 @@ export class Game {
           const bonus = baseBonus * this.getMultiplier();
           this.score += bonus;
           this.banishFlash = 1.0;
-          this.audio.playGhostDefeat();
+          this.audio.playGhostDefeat(hit.isBoss, hit.hitX / 3.5);
           this.ghost.registerCleanDodge(CONFIG.COMBAT.BANISH_PRESSURE_RELIEF);
           this.eventAlert = `${hit.enemyName} Banished! +${bonus}`;
           this.eventAlertTimer = 1.8;
         } else {
-          this.audio.playEnemyHit();
+          this.audio.playEnemyHit(hit.hitX / 3.5);
           if (hit.vanished) {
             this.eventAlert = `${hit.enemyName} Phase-Shifted!`;
             this.eventAlertTimer = 1.3;
@@ -749,12 +821,19 @@ export class Game {
     this.ghost.update(dt, isPlaying, this.player.group.position);
 
     this.audio.updateContinuous(dt, {
+      state: this.state,
+      biomeId: this.currentBiomeId,
+      surface: currentSurface,
       isPlaying: isPlaying && !isCatchSequence,
       isGrounded: this.player.isGrounded,
       speed: activeSpeed,
       pressure: this.ghost.pressure,
       chaseActive: this.chaseSequenceTimer > 0,
       ghostVisible: this.ghost.group.visible,
+      ghostAiState: this.ghost.aiState,
+      ghostX: this.ghost.group.position.x,
+      bossActive: this.enemies.hasActiveType('brute'),
+      playerX: this.player.group.position.x,
     });
 
     const chaseFactor = !isPlaying
