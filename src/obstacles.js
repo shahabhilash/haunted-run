@@ -1201,6 +1201,18 @@ export class ObstacleManager {
   }
 
   /**
+   * Used by EnemyManager to prevent enemies and obstacles from overlapping unfairly.
+   */
+  hasEventNearZ(zPos, margin = 13) {
+    for (const ev of this.activeEvents) {
+      if (Math.abs(ev.group.position.z - zPos) <= margin) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
    * Updates ScenarioManager, branching path selection, animations, and exact AABB collisions.
    */
   update(
@@ -1211,7 +1223,8 @@ export class ObstacleManager {
     playerBox,
     isInvulnerable,
     biomeId = null,
-    playerLaneIndex = 1
+    playerLaneIndex = 1,
+    hasEnemyNearZ = null
   ) {
     this.elapsed += dt;
     if (!isPlaying || speed <= 0) return;
@@ -1222,28 +1235,35 @@ export class ObstacleManager {
     this.distanceSinceBranch += speed * dt;
 
     if (this.distanceSinceLastSpawn >= this.nextSpawnDistance) {
-      let nextType;
-      if (
-        !this.activeRoute &&
-        this.distanceSinceBranch >= this.nextBranchDistance
-      ) {
-        nextType = 'branching_route';
-        this.distanceSinceBranch = 0;
-        this.nextBranchDistance = 95;
+      const spawnZ = -Math.max(66, speed * 4.4);
+      const blockedByEnemy = hasEnemyNearZ ? hasEnemyNearZ(spawnZ, 12) : false;
+
+      if (blockedByEnemy) {
+        this.distanceSinceLastSpawn = this.nextSpawnDistance - 6;
       } else {
-        nextType = this._selectNextEventType(totalDistance, difficulty, biomeId);
+        let nextType;
+        if (
+          !this.activeRoute &&
+          this.distanceSinceBranch >= this.nextBranchDistance
+        ) {
+          nextType = 'branching_route';
+          this.distanceSinceBranch = 0;
+          this.nextBranchDistance = 95;
+        } else {
+          nextType = this._selectNextEventType(totalDistance, difficulty, biomeId);
+        }
+
+        this._spawnEvent(nextType, difficulty, speed);
+        this.distanceSinceLastSpawn = 0;
+
+        const reactionSeconds = THREE.MathUtils.lerp(2.4, 1.45, difficulty);
+        const postureBonus =
+          this.lastPosture === 'jump' || this.lastPosture === 'slide' ? 4.5 : 0;
+        this.nextSpawnDistance = Math.max(
+          22,
+          speed * reactionSeconds + postureBonus
+        );
       }
-
-      this._spawnEvent(nextType, difficulty, speed);
-      this.distanceSinceLastSpawn = 0;
-
-      const reactionSeconds = THREE.MathUtils.lerp(2.4, 1.45, difficulty);
-      const postureBonus =
-        this.lastPosture === 'jump' || this.lastPosture === 'slide' ? 4.5 : 0;
-      this.nextSpawnDistance = Math.max(
-        22,
-        speed * reactionSeconds + postureBonus
-      );
     }
 
     for (let i = this.activeEvents.length - 1; i >= 0; i--) {

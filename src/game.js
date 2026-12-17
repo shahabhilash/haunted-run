@@ -3,6 +3,7 @@ import { HauntedScene } from './scene.js';
 import { Player } from './player.js';
 import { Ghost } from './ghost.js';
 import { ObstacleManager } from './obstacles.js';
+import { EnemyManager } from './enemies.js';
 import { PickupManager } from './pickups.js';
 import { SoundEffects } from './audio.js';
 
@@ -101,6 +102,29 @@ export class Game {
       },
     });
 
+    this.enemies = new EnemyManager(this.hauntedScene.scene, {
+      onEnemyWarning: (_id, label) => {
+        this.ghost.notifySummon();
+        this.audio.playWarning();
+        if (this.chaseSequenceTimer <= 0) {
+          this.eventAlert = label;
+          this.eventAlertTimer = 2.0;
+        }
+      },
+      onEnemyAction: (id) => this._playEnemySound(id),
+      onEnemyHit: (severity) => this._handleObstacleHit(severity),
+      onEnemyDodge: () => {
+        this.combo += 1;
+        this.score += CONFIG.PROGRESSION.DODGE_BONUS * this.getMultiplier();
+        this.ghost.registerCleanDodge(0.05);
+      },
+      onScreamerScare: (severity) => {
+        this.ghost.registerMistake(severity);
+        this.eventAlert = 'Banshee Shriek! The Hunter Heard You!';
+        this.eventAlertTimer = 1.6;
+      },
+    });
+
     this._resetRunStats();
 
     this._onResize = this._handleResize.bind(this);
@@ -175,6 +199,28 @@ export class Game {
     }
   }
 
+  _playEnemySound(id) {
+    switch (id) {
+      case 'crawler':
+        this.audio.playCrawlerSkitter();
+        break;
+      case 'phantom':
+        this.audio.playPhantomShift();
+        break;
+      case 'brute':
+        this.audio.playBruteRoar();
+        break;
+      case 'screamer':
+        this.audio.playScreamerShriek();
+        break;
+      case 'shadow_twins':
+        this.audio.playTwinsWhisper();
+        break;
+      default:
+        break;
+    }
+  }
+
   _clearTouchState() {
     this.activeTouchId = null;
     this.touchStartX = null;
@@ -242,6 +288,7 @@ export class Game {
     this.player.setPowerUpVisuals({ hasShield: false, hasBoost: false });
     this.ghost.reset();
     this.obstacles.reset();
+    this.enemies.reset();
     this.pickups.reset();
     this.onStateChange(this.state);
   }
@@ -257,6 +304,7 @@ export class Game {
     this.player.setPowerUpVisuals({ hasShield: false, hasBoost: false });
     this.ghost.reset();
     this.obstacles.reset();
+    this.enemies.reset();
     this.pickups.reset();
     this.hauntedScene.reset();
     this.state = 'playing';
@@ -303,6 +351,7 @@ export class Game {
     this.player.setPowerUpVisuals({ hasShield: false, hasBoost: false });
     this.ghost.reset();
     this.obstacles.reset();
+    this.enemies.reset();
     this.pickups.reset();
     this.hauntedScene.reset();
     this.onStateChange(this.state);
@@ -568,7 +617,19 @@ export class Game {
       playerBox,
       isInvulnerable,
       this.currentBiomeId,
-      this.player.laneIndex
+      this.player.laneIndex,
+      (z, m) => this.enemies.hasEnemyNearZ(z, m)
+    );
+
+    this.enemies.update(
+      dt,
+      activeSpeed,
+      isPlaying && !isCatchSequence,
+      this.distance,
+      playerBox,
+      isInvulnerable,
+      this.currentBiomeId,
+      (z, m) => this.obstacles.hasEventNearZ(z, m)
     );
 
     this.pickups.update(
@@ -576,7 +637,10 @@ export class Game {
       activeSpeed,
       isPlaying && !isCatchSequence,
       playerBox,
-      (z) => this.obstacles.getSafeLanesAtZ(z)
+      (z) => {
+        if (this.enemies.hasEnemyNearZ(z, 8)) return [];
+        return this.obstacles.getSafeLanesAtZ(z);
+      }
     );
 
     this.ghost.update(dt, isPlaying, this.player.group.position);
@@ -598,12 +662,17 @@ export class Game {
           this.ghost.aiState === 'lunging' || this.ghost.aiState === 'caught' ? 1 : 0
         );
 
+    const combinedShake = Math.max(
+      this.ghost.shakeIntensity,
+      this.enemies.shakeIntensity
+    );
+
     this.hauntedScene.update(
       dt,
       activeSpeed,
       isPlaying,
       this.player.group.position,
-      this.ghost.shakeIntensity,
+      combinedShake,
       this.distance,
       {
         chaseFactor,
@@ -616,6 +685,7 @@ export class Game {
     const distortion = this.hauntedScene.graphicsPreset.postDistortion
       ? Math.max(
           this.ghost.distortionIntensity,
+          this.enemies.scareIntensity,
           this.hitFlash * 0.9,
           this.chaseSequenceTimer > 0 ? 0.35 : 0
         )
@@ -625,6 +695,7 @@ export class Game {
       pressure: this.ghost.pressure,
       terrorIntensity: Math.max(
         this.ghost.terrorIntensity,
+        this.enemies.scareIntensity * 0.7,
         this.hitFlash * 0.85,
         this.chaseSequenceTimer > 0 ? 0.45 : 0
       ),
@@ -672,6 +743,7 @@ export class Game {
     this.player.dispose();
     this.ghost.dispose();
     this.obstacles.dispose();
+    this.enemies.dispose();
     this.pickups.dispose();
     this.hauntedScene.dispose();
     this.audio.dispose();

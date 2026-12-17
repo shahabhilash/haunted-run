@@ -7,6 +7,8 @@ import { CONFIG } from './config.js';
  */
 export class Ghost {
   constructor() {
+    this.id = 'hunter';
+    this.displayName = 'The Hunter';
     this.group = new THREE.Group();
     this.rig = new THREE.Group();
     this.group.add(this.rig);
