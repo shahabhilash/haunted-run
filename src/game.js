@@ -68,6 +68,7 @@ export class Game {
       document.activeElement.blur();
     }
     this.player.reset();
+    this.hauntedScene.reset();
     this.state = 'playing';
     this.onStateChange(this.state);
   }
@@ -75,6 +76,7 @@ export class Game {
   returnToMenu() {
     this.state = 'menu';
     this.player.reset();
+    this.hauntedScene.reset();
     this.onStateChange(this.state);
   }
 
