@@ -9,9 +9,29 @@ export const CONFIG = {
   SEGMENT_LENGTH: 28,
   SEGMENT_COUNT: 7,
 
-  // Player movement
+  // Player movement & physics
   RUN_SPEED: 11.5,
-  LANE_SWITCH_SPEED: 13,
+  LANE_SWITCH_SPEED: 15,
+  JUMP_VELOCITY: 12.6,
+  GRAVITY: 34,
+  FAST_FALL_GRAVITY: 68,
+  SLIDE_DURATION: 0.72,
+  JUMP_BUFFER_TIME: 0.14,
+  SLIDE_BUFFER_TIME: 0.14,
+
+  // Player collision boundaries
+  PLAYER_BOUNDS: {
+    WIDTH: 0.64,
+    DEPTH: 0.54,
+    STAND_HEIGHT: 1.98,
+    SLIDE_HEIGHT: 0.96,
+    MIN_X: -2.65,
+    MAX_X: 2.65,
+    GROUND_Y: 0,
+  },
+
+  // Touch gesture threshold (pixels) for zero-lag swipe detection
+  SWIPE_THRESHOLD_PX: 24,
 
   // Camera framing
   CAMERA: {

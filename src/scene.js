@@ -154,6 +154,8 @@ export class HauntedScene {
       CONFIG.CAMERA.MENU_LOOK_AT.y,
       CONFIG.CAMERA.MENU_LOOK_AT.z
     );
+    this._desiredCamPos = new THREE.Vector3();
+    this._desiredLookAt = new THREE.Vector3();
     this.camera.lookAt(this.cameraTarget);
 
     this.renderer = new THREE.WebGLRenderer({
@@ -615,34 +617,35 @@ export class HauntedScene {
     }
     posAttr.needsUpdate = true;
 
-    // Smoothly interpolate camera between Menu view and Gameplay Chase view
-    const desiredCamPos = isPlaying
-      ? new THREE.Vector3(
-          playerPosition.x * 0.45 + CONFIG.CAMERA.PLAY_POS.x,
-          CONFIG.CAMERA.PLAY_POS.y,
-          CONFIG.CAMERA.PLAY_POS.z
-        )
-      : new THREE.Vector3(
-          CONFIG.CAMERA.MENU_POS.x,
-          CONFIG.CAMERA.MENU_POS.y,
-          CONFIG.CAMERA.MENU_POS.z
-        );
+    // Smooth third-person follow camera (tracks horizontal & vertical player movement)
+    if (isPlaying) {
+      this._desiredCamPos.set(
+        playerPosition.x * 0.65 + CONFIG.CAMERA.PLAY_POS.x,
+        playerPosition.y * 0.55 + CONFIG.CAMERA.PLAY_POS.y,
+        CONFIG.CAMERA.PLAY_POS.z
+      );
+      this._desiredLookAt.set(
+        playerPosition.x * 0.45 + CONFIG.CAMERA.PLAY_LOOK_AT.x,
+        playerPosition.y * 0.45 + CONFIG.CAMERA.PLAY_LOOK_AT.y,
+        CONFIG.CAMERA.PLAY_LOOK_AT.z
+      );
+    } else {
+      this._desiredCamPos.set(
+        CONFIG.CAMERA.MENU_POS.x,
+        CONFIG.CAMERA.MENU_POS.y,
+        CONFIG.CAMERA.MENU_POS.z
+      );
+      this._desiredLookAt.set(
+        CONFIG.CAMERA.MENU_LOOK_AT.x,
+        CONFIG.CAMERA.MENU_LOOK_AT.y,
+        CONFIG.CAMERA.MENU_LOOK_AT.z
+      );
+    }
 
-    const desiredLookAt = isPlaying
-      ? new THREE.Vector3(
-          playerPosition.x * 0.35 + CONFIG.CAMERA.PLAY_LOOK_AT.x,
-          CONFIG.CAMERA.PLAY_LOOK_AT.y,
-          CONFIG.CAMERA.PLAY_LOOK_AT.z
-        )
-      : new THREE.Vector3(
-          CONFIG.CAMERA.MENU_LOOK_AT.x,
-          CONFIG.CAMERA.MENU_LOOK_AT.y,
-          CONFIG.CAMERA.MENU_LOOK_AT.z
-        );
-
-    const alpha = 1 - Math.exp(-CONFIG.CAMERA.TRANSITION_SPEED * dt);
-    this.camera.position.lerp(desiredCamPos, alpha);
-    this.cameraTarget.lerp(desiredLookAt, alpha);
+    const followRate = isPlaying ? 8.5 : CONFIG.CAMERA.TRANSITION_SPEED;
+    const alpha = 1 - Math.exp(-followRate * dt);
+    this.camera.position.lerp(this._desiredCamPos, alpha);
+    this.cameraTarget.lerp(this._desiredLookAt, alpha);
     this.camera.lookAt(this.cameraTarget);
   }
 

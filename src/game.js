@@ -17,6 +17,8 @@ export class Game {
     this.lastTime = 0;
     this.touchStartX = null;
     this.touchStartY = null;
+    this.activeTouchId = null;
+    this.swipeHandled = false;
 
     this.hauntedScene = new HauntedScene(canvas);
     this.player = new Player();
@@ -25,6 +27,7 @@ export class Game {
     this._onResize = this._handleResize.bind(this);
     this._onKeyDown = this._handleKeyDown.bind(this);
     this._onTouchStart = this._handleTouchStart.bind(this);
+    this._onTouchMove = this._handleTouchMove.bind(this);
     this._onTouchEnd = this._handleTouchEnd.bind(this);
     this._tick = this._loop.bind(this);
 
@@ -33,7 +36,13 @@ export class Game {
     this.canvas.addEventListener('touchstart', this._onTouchStart, {
       passive: true,
     });
+    this.canvas.addEventListener('touchmove', this._onTouchMove, {
+      passive: false,
+    });
     this.canvas.addEventListener('touchend', this._onTouchEnd, {
+      passive: true,
+    });
+    this.canvas.addEventListener('touchcancel', this._onTouchEnd, {
       passive: true,
     });
   }
@@ -55,6 +64,9 @@ export class Game {
   }
 
   startRun() {
+    if (document.activeElement && typeof document.activeElement.blur === 'function') {
+      document.activeElement.blur();
+    }
     this.player.reset();
     this.state = 'playing';
     this.onStateChange(this.state);
@@ -74,11 +86,28 @@ export class Game {
 
   _handleKeyDown(event) {
     if (this.state === 'playing') {
-      if (event.code === 'ArrowLeft' || event.code === 'KeyA') {
+      const code = event.code;
+      if (
+        code === 'ArrowLeft' ||
+        code === 'ArrowRight' ||
+        code === 'ArrowUp' ||
+        code === 'ArrowDown' ||
+        code === 'Space'
+      ) {
+        event.preventDefault();
+      }
+
+      if (event.repeat) return;
+
+      if (code === 'ArrowLeft' || code === 'KeyA') {
         this.player.moveLeft();
-      } else if (event.code === 'ArrowRight' || event.code === 'KeyD') {
+      } else if (code === 'ArrowRight' || code === 'KeyD') {
         this.player.moveRight();
-      } else if (event.code === 'Escape') {
+      } else if (code === 'Space' || code === 'ArrowUp' || code === 'KeyW') {
+        this.player.jump();
+      } else if (code === 'ArrowDown' || code === 'KeyS') {
+        this.player.slide();
+      } else if (code === 'Escape') {
         this.returnToMenu();
       }
     } else if (this.state === 'menu' && (event.code === 'Enter' || event.code === 'Space')) {
@@ -88,33 +117,74 @@ export class Game {
   }
 
   _handleTouchStart(event) {
-    if (this.state !== 'playing' || event.touches.length === 0) return;
-    this.touchStartX = event.touches[0].clientX;
-    this.touchStartY = event.touches[0].clientY;
+    if (this.state !== 'playing' || event.changedTouches.length === 0) return;
+    const touch = event.changedTouches[0];
+    this.activeTouchId = touch.identifier;
+    this.touchStartX = touch.clientX;
+    this.touchStartY = touch.clientY;
+    this.swipeHandled = false;
   }
 
-  _handleTouchEnd(event) {
-    if (
-      this.state !== 'playing' ||
-      this.touchStartX === null ||
-      event.changedTouches.length === 0
-    ) {
-      return;
+  _findActiveTouch(touchList) {
+    for (let i = 0; i < touchList.length; i++) {
+      if (touchList[i].identifier === this.activeTouchId) {
+        return touchList[i];
+      }
+    }
+    return null;
+  }
+
+  _processSwipeDelta(dx, dy) {
+    const threshold = CONFIG.SWIPE_THRESHOLD_PX;
+    if (Math.abs(dx) < threshold && Math.abs(dy) < threshold) {
+      return false;
     }
 
-    const dx = event.changedTouches[0].clientX - this.touchStartX;
-    const dy = event.changedTouches[0].clientY - this.touchStartY;
-    this.touchStartX = null;
-    this.touchStartY = null;
-
-    // Require clear horizontal swipe
-    if (Math.abs(dx) > 28 && Math.abs(dx) > Math.abs(dy)) {
+    if (Math.abs(dx) >= Math.abs(dy)) {
       if (dx < 0) {
         this.player.moveLeft();
       } else {
         this.player.moveRight();
       }
+    } else if (dy < 0) {
+      this.player.jump();
+    } else {
+      this.player.slide();
     }
+
+    return true;
+  }
+
+  _handleTouchMove(event) {
+    if (this.state !== 'playing' || this.activeTouchId === null) return;
+    event.preventDefault();
+
+    if (this.swipeHandled) return;
+    const touch = this._findActiveTouch(event.touches);
+    if (!touch) return;
+
+    const dx = touch.clientX - this.touchStartX;
+    const dy = touch.clientY - this.touchStartY;
+    if (this._processSwipeDelta(dx, dy)) {
+      this.swipeHandled = true;
+    }
+  }
+
+  _handleTouchEnd(event) {
+    if (this.activeTouchId === null) return;
+    const touch = this._findActiveTouch(event.changedTouches);
+    if (!touch) return;
+
+    if (this.state === 'playing' && !this.swipeHandled) {
+      const dx = touch.clientX - this.touchStartX;
+      const dy = touch.clientY - this.touchStartY;
+      this._processSwipeDelta(dx, dy);
+    }
+
+    this.activeTouchId = null;
+    this.touchStartX = null;
+    this.touchStartY = null;
+    this.swipeHandled = false;
   }
 
   _loop(now) {
@@ -144,7 +214,9 @@ export class Game {
     window.removeEventListener('resize', this._onResize);
     window.removeEventListener('keydown', this._onKeyDown);
     this.canvas.removeEventListener('touchstart', this._onTouchStart);
+    this.canvas.removeEventListener('touchmove', this._onTouchMove);
     this.canvas.removeEventListener('touchend', this._onTouchEnd);
+    this.canvas.removeEventListener('touchcancel', this._onTouchEnd);
     this.player.dispose();
     this.hauntedScene.dispose();
   }

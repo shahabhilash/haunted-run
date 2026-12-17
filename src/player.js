@@ -15,6 +15,23 @@ export class Player {
     this.targetX = CONFIG.LANES[this.laneIndex];
     this.animTime = 0;
 
+    // Vertical & state physics
+    this.velocityY = 0;
+    this.isGrounded = true;
+    this.isJumping = false;
+    this.isSliding = false;
+    this.fastFalling = false;
+    this.slideTimer = 0;
+    this.jumpBufferTimer = 0;
+    this.slideBufferTimer = 0;
+    this.landingTimer = 0;
+    this.distanceRun = 0;
+
+    // Reusable collision box to avoid per-frame allocations
+    this.collisionBox = new THREE.Box3();
+    this._minVec = new THREE.Vector3();
+    this._maxVec = new THREE.Vector3();
+
     this.disposables = [];
     this._buildCharacter();
     this.reset();
@@ -211,12 +228,90 @@ export class Player {
     }
   }
 
+  jump() {
+    if (this.isGrounded) {
+      this._startJump();
+    } else {
+      // Buffer jump right before landing for responsive timing
+      this.jumpBufferTimer = CONFIG.JUMP_BUFFER_TIME;
+    }
+  }
+
+  slide() {
+    if (this.isGrounded) {
+      this._startSlide();
+    } else {
+      // Fast-fall immediately when pressing/swiping down mid-air and slide on landing
+      this.fastFalling = true;
+      this.velocityY = Math.min(this.velocityY, -2.5);
+      this.slideBufferTimer = CONFIG.SLIDE_BUFFER_TIME;
+    }
+  }
+
+  _startJump() {
+    this.isGrounded = false;
+    this.isJumping = true;
+    this.isSliding = false;
+    this.slideTimer = 0;
+    this.fastFalling = false;
+    this.jumpBufferTimer = 0;
+    this.slideBufferTimer = 0;
+    this.velocityY = CONFIG.JUMP_VELOCITY;
+  }
+
+  _startSlide() {
+    this.isSliding = true;
+    this.slideTimer = CONFIG.SLIDE_DURATION;
+    this.slideBufferTimer = 0;
+  }
+
+  _enforceBoundaries() {
+    this.group.position.x = THREE.MathUtils.clamp(
+      this.group.position.x,
+      CONFIG.PLAYER_BOUNDS.MIN_X,
+      CONFIG.PLAYER_BOUNDS.MAX_X
+    );
+    if (this.group.position.y < CONFIG.PLAYER_BOUNDS.GROUND_Y) {
+      this.group.position.y = CONFIG.PLAYER_BOUNDS.GROUND_Y;
+    }
+  }
+
+  /**
+   * Returns an axis-aligned bounding box reflecting stand vs. slide posture.
+   * @returns {THREE.Box3}
+   */
+  getCollisionBounds() {
+    const height = this.isSliding
+      ? CONFIG.PLAYER_BOUNDS.SLIDE_HEIGHT
+      : CONFIG.PLAYER_BOUNDS.STAND_HEIGHT;
+    const halfW = CONFIG.PLAYER_BOUNDS.WIDTH * 0.5;
+    const halfD = CONFIG.PLAYER_BOUNDS.DEPTH * 0.5;
+    const pos = this.group.position;
+
+    this._minVec.set(pos.x - halfW, pos.y, pos.z - halfD);
+    this._maxVec.set(pos.x + halfW, pos.y + height, pos.z + halfD);
+    this.collisionBox.set(this._minVec, this._maxVec);
+    return this.collisionBox;
+  }
+
   reset() {
     this.laneIndex = CONFIG.DEFAULT_LANE_INDEX;
     this.targetX = CONFIG.LANES[this.laneIndex];
-    this.group.position.set(this.targetX, 0, 0);
+    this.group.position.set(this.targetX, CONFIG.PLAYER_BOUNDS.GROUND_Y, 0);
     this.rig.rotation.set(0, 0, 0);
     this.rig.position.set(0, 0, 0);
+    this.rig.scale.set(1, 1, 1);
+
+    this.velocityY = 0;
+    this.isGrounded = true;
+    this.isJumping = false;
+    this.isSliding = false;
+    this.fastFalling = false;
+    this.slideTimer = 0;
+    this.jumpBufferTimer = 0;
+    this.slideBufferTimer = 0;
+    this.landingTimer = 0;
+    this.distanceRun = 0;
     this.animTime = 0;
   }
 
@@ -229,15 +324,15 @@ export class Player {
 
     // Smooth lateral lane transition
     const dx = this.targetX - this.group.position.x;
-    const step = 1 - Math.exp(-CONFIG.LANE_SWITCH_SPEED * dt);
-    this.group.position.x += dx * step;
+    const laneStep = 1 - Math.exp(-CONFIG.LANE_SWITCH_SPEED * dt);
+    this.group.position.x += dx * laneStep;
 
     // Subtle banking lean into turns
-    const targetBank = THREE.MathUtils.clamp(-dx * 0.12, -0.25, 0.25);
+    const targetBank = THREE.MathUtils.clamp(-dx * 0.12, -0.26, 0.26);
     this.rig.rotation.z = THREE.MathUtils.lerp(
       this.rig.rotation.z,
       targetBank,
-      1 - Math.exp(-12 * dt)
+      1 - Math.exp(-14 * dt)
     );
 
     // Subtle lantern warmth flicker
@@ -245,38 +340,135 @@ export class Player {
       3.3 + Math.sin(this.animTime * 9.5) * 0.35;
 
     if (isPlaying) {
-      // Energetic running cycle
-      const stride = this.animTime * 11.5;
-      const legSwing = Math.sin(stride) * 0.72;
+      this.distanceRun += CONFIG.RUN_SPEED * dt;
 
-      this.leftLeg.rotation.x = legSwing;
-      this.rightLeg.rotation.x = -legSwing;
+      // Input buffer countdowns
+      if (this.jumpBufferTimer > 0) this.jumpBufferTimer = Math.max(0, this.jumpBufferTimer - dt);
+      if (this.slideBufferTimer > 0) this.slideBufferTimer = Math.max(0, this.slideBufferTimer - dt);
+      if (this.landingTimer > 0) this.landingTimer = Math.max(0, this.landingTimer - dt);
 
-      // Left arm swings opposite left leg; right arm holds lantern forward
-      this.leftArm.rotation.x = -legSwing * 0.85;
-      this.rightArm.rotation.x = 0.65 + Math.sin(stride) * 0.16;
-      this.lanternGroup.rotation.x = -0.5 + Math.cos(stride) * 0.12;
+      // Vertical physics (gravity + landing)
+      if (!this.isGrounded) {
+        const gravity = this.fastFalling
+          ? CONFIG.FAST_FALL_GRAVITY
+          : CONFIG.GRAVITY;
+        this.velocityY -= gravity * dt;
+        this.group.position.y += this.velocityY * dt;
 
-      // Vertical run bounce + slight forward sprint lean
-      this.rig.position.y = Math.abs(Math.sin(stride)) * 0.11;
-      this.rig.rotation.x = THREE.MathUtils.lerp(this.rig.rotation.x, -0.14, 0.15);
+        if (this.group.position.y <= CONFIG.PLAYER_BOUNDS.GROUND_Y) {
+          const wasFastFalling = this.fastFalling;
+          this.group.position.y = CONFIG.PLAYER_BOUNDS.GROUND_Y;
+          this.velocityY = 0;
+          this.isGrounded = true;
+          this.isJumping = false;
+          this.fastFalling = false;
+          this.landingTimer = 0.14;
 
-      // Fluttering scarf tail
-      this.scarfTail.rotation.x = 0.75 + Math.sin(stride * 1.3) * 0.22;
+          // Consume buffered actions immediately on landing
+          if (this.jumpBufferTimer > 0) {
+            this._startJump();
+          } else if (wasFastFalling || this.slideBufferTimer > 0) {
+            this._startSlide();
+          }
+        }
+      }
+
+      // Slide duration countdown
+      if (this.isSliding) {
+        this.slideTimer -= dt;
+        if (this.slideTimer <= 0) {
+          this.isSliding = false;
+          this.slideTimer = 0;
+        }
+      }
+
+      this._enforceBoundaries();
+      this._updatePlayingAnimation(dt);
     } else {
-      // Atmospheric idle breathing pose on main menu
-      const breath = this.animTime * 2.1;
-      this.leftLeg.rotation.x = THREE.MathUtils.lerp(this.leftLeg.rotation.x, 0.06, 0.12);
-      this.rightLeg.rotation.x = THREE.MathUtils.lerp(this.rightLeg.rotation.x, -0.06, 0.12);
-
-      this.leftArm.rotation.x = Math.sin(breath) * 0.04;
-      this.rightArm.rotation.x = 0.42 + Math.cos(breath) * 0.05;
-      this.lanternGroup.rotation.x = -0.35 + Math.sin(breath) * 0.05;
-
-      this.rig.position.y = Math.sin(breath) * 0.025;
-      this.rig.rotation.x = THREE.MathUtils.lerp(this.rig.rotation.x, 0, 0.12);
-      this.scarfTail.rotation.x = 0.25 + Math.sin(breath * 1.4) * 0.06;
+      this._enforceBoundaries();
+      this._updateIdleAnimation(dt);
     }
+  }
+
+  _updatePlayingAnimation(dt) {
+    const blend = 1 - Math.exp(-16 * dt);
+    const stride = this.animTime * 11.5;
+
+    if (!this.isGrounded) {
+      // Airborne jump pose
+      const upward = this.velocityY > 0;
+      const targetLeftLeg = upward ? 0.55 : 0.25;
+      const targetRightLeg = upward ? -0.45 : -0.2;
+
+      this.leftLeg.rotation.x = THREE.MathUtils.lerp(this.leftLeg.rotation.x, targetLeftLeg, blend);
+      this.rightLeg.rotation.x = THREE.MathUtils.lerp(this.rightLeg.rotation.x, targetRightLeg, blend);
+      this.leftArm.rotation.x = THREE.MathUtils.lerp(this.leftArm.rotation.x, -0.75, blend);
+      this.rightArm.rotation.x = THREE.MathUtils.lerp(this.rightArm.rotation.x, 0.85, blend);
+      this.lanternGroup.rotation.x = THREE.MathUtils.lerp(this.lanternGroup.rotation.x, -0.65, blend);
+
+      this.rig.position.y = THREE.MathUtils.lerp(this.rig.position.y, 0, blend);
+      this.rig.rotation.x = THREE.MathUtils.lerp(this.rig.rotation.x, upward ? -0.1 : 0.08, blend);
+      this.rig.scale.y = THREE.MathUtils.lerp(this.rig.scale.y, 1.04, blend);
+      this.scarfTail.rotation.x = THREE.MathUtils.lerp(this.scarfTail.rotation.x, 1.05, blend);
+      return;
+    }
+
+    if (this.isSliding) {
+      // Low slide pose (leaned back, legs extended forward, lantern held clear)
+      this.rig.position.y = THREE.MathUtils.lerp(this.rig.position.y, -0.35, blend);
+      this.rig.rotation.x = THREE.MathUtils.lerp(this.rig.rotation.x, 0.85, blend);
+      this.rig.scale.y = THREE.MathUtils.lerp(this.rig.scale.y, 0.92, blend);
+
+      this.leftLeg.rotation.x = THREE.MathUtils.lerp(this.leftLeg.rotation.x, 0.55, blend);
+      this.rightLeg.rotation.x = THREE.MathUtils.lerp(this.rightLeg.rotation.x, 0.42, blend);
+      this.leftArm.rotation.x = THREE.MathUtils.lerp(this.leftArm.rotation.x, -0.5, blend);
+      this.rightArm.rotation.x = THREE.MathUtils.lerp(this.rightArm.rotation.x, 0.15, blend);
+      this.lanternGroup.rotation.x = THREE.MathUtils.lerp(this.lanternGroup.rotation.x, -0.9, blend);
+      this.scarfTail.rotation.x = THREE.MathUtils.lerp(this.scarfTail.rotation.x, 0.35, blend);
+      return;
+    }
+
+    // Standard running stride with subtle landing compression
+    const legSwing = Math.sin(stride) * 0.72;
+    this.leftLeg.rotation.x = THREE.MathUtils.lerp(this.leftLeg.rotation.x, legSwing, blend);
+    this.rightLeg.rotation.x = THREE.MathUtils.lerp(this.rightLeg.rotation.x, -legSwing, blend);
+
+    this.leftArm.rotation.x = THREE.MathUtils.lerp(this.leftArm.rotation.x, -legSwing * 0.85, blend);
+    this.rightArm.rotation.x = THREE.MathUtils.lerp(
+      this.rightArm.rotation.x,
+      0.65 + Math.sin(stride) * 0.16,
+      blend
+    );
+    this.lanternGroup.rotation.x = THREE.MathUtils.lerp(
+      this.lanternGroup.rotation.x,
+      -0.5 + Math.cos(stride) * 0.12,
+      blend
+    );
+
+    const squash = this.landingTimer > 0 ? 0.88 : 1.0;
+    const bounce = this.landingTimer > 0 ? -0.06 : Math.abs(Math.sin(stride)) * 0.11;
+
+    this.rig.position.y = THREE.MathUtils.lerp(this.rig.position.y, bounce, blend);
+    this.rig.rotation.x = THREE.MathUtils.lerp(this.rig.rotation.x, -0.14, blend);
+    this.rig.scale.y = THREE.MathUtils.lerp(this.rig.scale.y, squash, blend);
+    this.scarfTail.rotation.x = 0.75 + Math.sin(stride * 1.3) * 0.22;
+  }
+
+  _updateIdleAnimation(dt) {
+    const blend = 1 - Math.exp(-10 * dt);
+    const breath = this.animTime * 2.1;
+
+    this.leftLeg.rotation.x = THREE.MathUtils.lerp(this.leftLeg.rotation.x, 0.06, blend);
+    this.rightLeg.rotation.x = THREE.MathUtils.lerp(this.rightLeg.rotation.x, -0.06, blend);
+
+    this.leftArm.rotation.x = Math.sin(breath) * 0.04;
+    this.rightArm.rotation.x = 0.42 + Math.cos(breath) * 0.05;
+    this.lanternGroup.rotation.x = -0.35 + Math.sin(breath) * 0.05;
+
+    this.rig.position.y = Math.sin(breath) * 0.025;
+    this.rig.rotation.x = THREE.MathUtils.lerp(this.rig.rotation.x, 0, blend);
+    this.rig.scale.y = THREE.MathUtils.lerp(this.rig.scale.y, 1, blend);
+    this.scarfTail.rotation.x = 0.25 + Math.sin(breath * 1.4) * 0.06;
   }
 
   dispose() {
