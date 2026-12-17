@@ -2,13 +2,24 @@ import { CONFIG } from './config.js';
 import { HauntedScene } from './scene.js';
 import { Player } from './player.js';
 import { Ghost } from './ghost.js';
+import { ObstacleManager } from './obstacles.js';
+import { SoundEffects } from './audio.js';
 
 export class Game {
   /**
    * @param {HTMLCanvasElement} canvas
    * @param {{
    *   onStateChange?: (state: string) => void,
-   *   onHudUpdate?: (hud: { pressure: number, terrorIntensity: number, aiState: string, aggression: number }) => void
+   *   onHudUpdate?: (hud: {
+   *     pressure: number,
+   *     terrorIntensity: number,
+   *     aiState: string,
+   *     aggression: number,
+   *     distance: number,
+   *     dodged: number,
+   *     eventAlert: string | null,
+   *     hitFlash: number
+   *   }) => void
    * }} [callbacks]
    */
   constructor(canvas, callbacks = {}) {
@@ -25,11 +36,38 @@ export class Game {
     this.activeTouchId = null;
     this.swipeHandled = false;
 
+    this.currentSpeed = CONFIG.RUN_SPEED;
+    this.distance = 0;
+    this.hitCooldownTimer = 0;
+    this.hitFlash = 0;
+    this.eventAlert = null;
+    this.eventAlertTimer = 0;
+
+    this.audio = new SoundEffects();
     this.hauntedScene = new HauntedScene(canvas);
     this.player = new Player();
     this.ghost = new Ghost();
     this.hauntedScene.scene.add(this.player.group);
     this.hauntedScene.scene.add(this.ghost.group);
+
+    this.obstacles = new ObstacleManager(this.hauntedScene.scene, {
+      onGhostSummon: (_type, label) => {
+        this.ghost.notifySummon();
+        this.audio.playWarning();
+        this.eventAlert = label;
+        this.eventAlertTimer = 1.9;
+      },
+      onObstacleTrigger: (type) => this._playObstacleSound(type),
+      onHit: (severity) => {
+        this.hitCooldownTimer = 1.1;
+        this.hitFlash = 1.0;
+        this.audio.playStumble();
+        this.ghost.registerMistake(severity);
+      },
+      onDodge: () => {
+        this.ghost.registerCleanDodge(0.045);
+      },
+    });
 
     this._onResize = this._handleResize.bind(this);
     this._onKeyDown = this._handleKeyDown.bind(this);
@@ -64,19 +102,57 @@ export class Game {
     this.rafId = requestAnimationFrame(this._tick);
   }
 
+  _playObstacleSound(type) {
+    switch (type) {
+      case 'fire_wall':
+        this.audio.playFireWall();
+        break;
+      case 'falling_pillar':
+      case 'collapsing_tunnel':
+        this.audio.playStoneCrash();
+        break;
+      case 'falling_tree':
+        this.audio.playTreeCrack();
+        break;
+      case 'shadow_barrier':
+      case 'flying_spirits':
+      case 'ghost_block':
+        this.audio.playShadowWhoosh();
+        break;
+      case 'ghost_hands':
+        this.audio.playGhostHands();
+        break;
+      case 'fog_attack':
+        this.audio.playFogAttack();
+        break;
+      default:
+        break;
+    }
+  }
+
   setMenuReady() {
     this.state = 'menu';
     this.player.reset();
     this.ghost.reset();
+    this.obstacles.reset();
     this.onStateChange(this.state);
   }
 
   startRun() {
+    this.audio.unlock();
     if (document.activeElement && typeof document.activeElement.blur === 'function') {
       document.activeElement.blur();
     }
+    this.currentSpeed = CONFIG.RUN_SPEED;
+    this.distance = 0;
+    this.hitCooldownTimer = 0;
+    this.hitFlash = 0;
+    this.eventAlert = null;
+    this.eventAlertTimer = 0;
+
     this.player.reset();
     this.ghost.reset();
+    this.obstacles.reset();
     this.hauntedScene.reset();
     this.state = 'playing';
     this.onStateChange(this.state);
@@ -84,8 +160,14 @@ export class Game {
 
   returnToMenu() {
     this.state = 'menu';
+    this.currentSpeed = CONFIG.RUN_SPEED;
+    this.distance = 0;
+    this.eventAlert = null;
+    this.eventAlertTimer = 0;
+
     this.player.reset();
     this.ghost.reset();
+    this.obstacles.reset();
     this.hauntedScene.reset();
     this.onStateChange(this.state);
   }
@@ -117,9 +199,11 @@ export class Game {
         this._handleLaneMove(1);
       } else if (code === 'Space' || code === 'ArrowUp' || code === 'KeyW') {
         this.player.jump();
+        this.audio.playJump();
         this.ghost.registerCleanDodge(0.02);
       } else if (code === 'ArrowDown' || code === 'KeyS') {
         this.player.slide();
+        this.audio.playSlide();
         this.ghost.registerCleanDodge(0.02);
       } else if (code === 'Escape') {
         this.returnToMenu();
@@ -146,6 +230,7 @@ export class Game {
 
   _handleTouchStart(event) {
     if (this.state !== 'playing' || event.changedTouches.length === 0) return;
+    this.audio.unlock();
     const touch = event.changedTouches[0];
     this.activeTouchId = touch.identifier;
     this.touchStartX = touch.clientX;
@@ -176,9 +261,11 @@ export class Game {
       }
     } else if (dy < 0) {
       this.player.jump();
+      this.audio.playJump();
       this.ghost.registerCleanDodge(0.02);
     } else {
       this.player.slide();
+      this.audio.playSlide();
       this.ghost.registerCleanDodge(0.02);
     }
 
@@ -223,9 +310,42 @@ export class Game {
 
     const isPlaying = this.state === 'playing';
     const isCatchSequence = isPlaying && this.ghost.aiState === 'caught';
-    const speed = isPlaying && !isCatchSequence ? CONFIG.RUN_SPEED : 0;
+
+    if (isPlaying && !isCatchSequence) {
+      this.currentSpeed = Math.min(
+        CONFIG.MAX_RUN_SPEED,
+        this.currentSpeed + CONFIG.SPEED_RAMP_PER_SEC * dt
+      );
+      this.distance += this.currentSpeed * dt;
+    }
+
+    if (this.hitCooldownTimer > 0) {
+      this.hitCooldownTimer = Math.max(0, this.hitCooldownTimer - dt);
+    }
+    if (this.hitFlash > 0) {
+      this.hitFlash = Math.max(0, this.hitFlash - dt * 2.4);
+    }
+    if (this.eventAlertTimer > 0) {
+      this.eventAlertTimer = Math.max(0, this.eventAlertTimer - dt);
+      if (this.eventAlertTimer === 0) {
+        this.eventAlert = null;
+      }
+    }
+
+    const speed = isPlaying && !isCatchSequence ? this.currentSpeed : 0;
 
     this.player.update(dt, isPlaying && !isCatchSequence);
+    const playerBox = this.player.getCollisionBounds();
+
+    this.obstacles.update(
+      dt,
+      speed,
+      isPlaying && !isCatchSequence,
+      this.distance,
+      playerBox,
+      this.hitCooldownTimer > 0
+    );
+
     this.ghost.update(dt, isPlaying, this.player.group.position);
     this.hauntedScene.update(
       dt,
@@ -238,9 +358,13 @@ export class Game {
 
     this.onHudUpdate({
       pressure: this.ghost.pressure,
-      terrorIntensity: this.ghost.terrorIntensity,
+      terrorIntensity: Math.max(this.ghost.terrorIntensity, this.hitFlash * 0.85),
       aiState: this.ghost.aiState,
       aggression: this.ghost.aggression,
+      distance: this.distance,
+      dodged: this.obstacles.dodgedCount,
+      eventAlert: this.eventAlert,
+      hitFlash: this.hitFlash,
     });
 
     if (isCatchSequence && this.ghost.stateTimer <= 0) {
@@ -264,6 +388,8 @@ export class Game {
     this.canvas.removeEventListener('touchcancel', this._onTouchEnd);
     this.player.dispose();
     this.ghost.dispose();
+    this.obstacles.dispose();
     this.hauntedScene.dispose();
+    this.audio.dispose();
   }
 }

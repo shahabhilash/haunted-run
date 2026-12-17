@@ -31,6 +31,7 @@ export class Ghost {
 
     this.shakeIntensity = 0;
     this.terrorIntensity = 0;
+    this.summonFlashTimer = 0;
 
     this._buildModel();
     this._buildFogTrail();
@@ -242,6 +243,14 @@ export class Ghost {
   }
 
   /**
+   * Pulses ghost aura and claws when it conjures a horror obstacle ahead.
+   */
+  notifySummon() {
+    if (this.aiState === 'caught') return;
+    this.summonFlashTimer = 0.45;
+  }
+
+  /**
    * Slightly relieves pressure on crisp defensive maneuvers (e.g., clean dodge/jump).
    * @param {number} [relief]
    */
@@ -292,6 +301,7 @@ export class Ghost {
     this.lateralSide = 1;
     this.shakeIntensity = 0;
     this.terrorIntensity = 0;
+    this.summonFlashTimer = 0;
 
     this.group.position.set(
       CONFIG.GHOST.LATERAL_OFFSET,
@@ -333,8 +343,9 @@ export class Ghost {
       1
     );
 
-    // Decay camera tremor smoothly
+    // Decay camera tremor & summon flash smoothly
     this.shakeIntensity = Math.max(0, this.shakeIntensity - dt * 1.4);
+    this.summonFlashTimer = Math.max(0, this.summonFlashTimer - dt);
 
     // Update Chase-Pressure dynamics
     if (this.aiState !== 'caught') {
@@ -518,11 +529,13 @@ export class Ghost {
       this.aiState === 'lunging' ||
       this.aiState === 'caught' ||
       this.aiState === 'reappearing';
-    const eyeScale = isAttacking ? 1.55 : 1 + this.pressure * 0.4;
+    const summonBoost = this.summonFlashTimer > 0 ? 1.4 : 0;
+    const eyeScale = isAttacking ? 1.55 : 1 + this.pressure * 0.4 + summonBoost * 0.25;
     this.leftEye.scale.setScalar(eyeScale);
     this.rightEye.scale.setScalar(eyeScale);
     this.auraLight.intensity =
-      (1.6 + this.pressure * 3.0 + (isAttacking ? 2.2 : 0)) * effectiveOpacity;
+      (1.6 + this.pressure * 3.0 + (isAttacking ? 2.2 : 0) + summonBoost) *
+      effectiveOpacity;
 
     // Unnatural levitation hover & predatory hunch
     const hover = Math.sin(this.animTime * 3.4) * 0.14;

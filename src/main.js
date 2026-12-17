@@ -8,9 +8,12 @@ const loadingStatus = document.getElementById('loading-status');
 const mainMenu = document.getElementById('main-menu');
 const hud = document.getElementById('hud');
 const caughtScreen = document.getElementById('caught-screen');
+const caughtSummary = document.getElementById('caught-summary');
 const terrorVignette = document.getElementById('terror-vignette');
 const dreadFill = document.getElementById('dread-fill');
 const dreadStatus = document.getElementById('dread-status');
+const hudDistance = document.getElementById('hud-distance');
+const eventAlertEl = document.getElementById('event-alert');
 const startBtn = document.getElementById('start-btn');
 const menuBtn = document.getElementById('menu-btn');
 const retryBtn = document.getElementById('retry-btn');
@@ -29,13 +32,24 @@ function updateUIForState(state) {
 
   if (state !== 'playing') {
     terrorVignette.style.opacity = '0';
+    eventAlertEl.classList.remove('visible');
   }
 }
 
-function updateHud({ pressure, terrorIntensity, aiState }) {
+function updateHud({ pressure, terrorIntensity, aiState, distance, dodged, eventAlert }) {
   const pct = Math.round(pressure * 100);
   dreadFill.style.width = `${pct}%`;
   terrorVignette.style.opacity = terrorIntensity.toFixed(3);
+  hudDistance.textContent = String(Math.floor(distance));
+
+  if (eventAlert) {
+    eventAlertEl.textContent = eventAlert;
+    eventAlertEl.classList.add('visible');
+  } else {
+    eventAlertEl.classList.remove('visible');
+  }
+
+  caughtSummary.textContent = `Survived ${Math.floor(distance)}m and dodged ${dodged} supernatural hazards.`;
 
   if (aiState === 'hidden' || aiState === 'vanishing') {
     dreadStatus.textContent = 'Vanished...';

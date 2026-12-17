@@ -57,8 +57,14 @@
               <div id="dread-fill"></div>
             </div>
           </div>
-          <button id="menu-btn" class="btn-hud" type="button">Menu</button>
+          <div class="hud-right-group">
+            <div class="distance-pill" aria-label="Distance Run">
+              <span id="hud-distance">0</span><span class="unit">m</span>
+            </div>
+            <button id="menu-btn" class="btn-hud" type="button">Menu</button>
+          </div>
         </div>
+        <div id="event-alert" class="event-alert" aria-live="polite"></div>
       </div>
 
       <!-- Caught Overlay -->
@@ -66,7 +72,7 @@
         <div class="menu-panel caught-panel">
           <p class="menu-eyebrow">The Entity Caught You</p>
           <h2 class="game-title">Consumed by Fog</h2>
-          <p class="menu-subtitle">
+          <p id="caught-summary" class="menu-subtitle">
             Every stumble draws it closer. Keep your footing and outrun the dark.
           </p>
           <button id="retry-btn" class="btn-primary" type="button">

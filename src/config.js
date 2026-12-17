@@ -11,6 +11,8 @@ export const CONFIG = {
 
   // Player movement & physics
   RUN_SPEED: 11.5,
+  MAX_RUN_SPEED: 19.5,
+  SPEED_RAMP_PER_SEC: 0.085,
   LANE_SWITCH_SPEED: 15,
   JUMP_VELOCITY: 12.6,
   GRAVITY: 34,

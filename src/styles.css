@@ -242,6 +242,53 @@ body {
   padding: env(safe-area-inset-top, 0px) 0.25rem 0;
 }
 
+.hud-right-group {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.distance-pill {
+  padding: 0.5rem 0.8rem;
+  border-radius: 8px;
+  border: 1px solid var(--panel-border);
+  background: var(--panel-bg);
+  color: var(--text-bone);
+  font-size: 0.95rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  backdrop-filter: blur(6px);
+}
+
+.distance-pill .unit {
+  margin-left: 0.15rem;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.event-alert {
+  align-self: center;
+  margin-top: 0.75rem;
+  padding: 0.45rem 1rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 72, 88, 0.45);
+  background: rgba(24, 9, 16, 0.78);
+  color: #ffd7dc;
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0;
+  transform: translateY(-6px);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+  backdrop-filter: blur(6px);
+}
+
+.event-alert.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
 .dread-meter {
   width: min(56vw, 240px);
   padding: 0.55rem 0.75rem;
