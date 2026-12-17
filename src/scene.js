@@ -48,7 +48,7 @@ export class HauntedScene {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 1.12;
 
     this.disposables = [];
     this.elapsed = 0;
@@ -62,6 +62,10 @@ export class HauntedScene {
     this._targetHemiGround = new THREE.Color();
     this._targetMoon = new THREE.Color();
     this._targetRim = new THREE.Color();
+    this._targetDisc = new THREE.Color();
+    this._sunDiscColor = new THREE.Color(0xffdfa8);
+    this._moonDiscColor = new THREE.Color(CONFIG.COLORS.MOON_DISC);
+    this._torchTargets = [new THREE.Vector3(), new THREE.Vector3()];
     this._skyBlend = 1;
 
     this._setupLighting();
@@ -71,6 +75,7 @@ export class HauntedScene {
     this.activeDustCount = this.maxDustCount;
     this.activeEmberCount = this.maxEmberCount;
     this.activeSmokeCount = this.maxSmokeCount;
+    this.activeLeafCount = this.maxLeafCount;
     this.setGraphicsQuality(this.graphicsLevel);
   }
 
@@ -112,6 +117,15 @@ export class HauntedScene {
     this.chaseLight = new THREE.PointLight(0xff1b33, 0, 18, 1.5);
     this.chaseLight.position.set(0, 3.2, 3.5);
     this.scene.add(this.chaseLight);
+
+    // 2 pooled warm flickering torch lights that leapfrog onto nearby torches
+    this.torchLights = [];
+    for (let i = 0; i < 2; i++) {
+      const tl = new THREE.PointLight(0xff8c38, 2.2, 13, 1.6);
+      tl.position.set(i === 0 ? -4.5 : 4.5, 3.2, -6);
+      this.scene.add(tl);
+      this.torchLights.push(tl);
+    }
   }
 
   _setupSkyBackdrop() {
@@ -244,6 +258,27 @@ export class HauntedScene {
     );
     this.smokePoints = new THREE.Points(smokeGeo, smokeMat);
     this.scene.add(this.smokePoints);
+
+    // 4. Falling jungle/temple leaves
+    this.maxLeafCount = 55;
+    const leafPos = new Float32Array(this.maxLeafCount * 3);
+    for (let i = 0; i < this.maxLeafCount; i++) {
+      leafPos[i * 3] = (Math.random() - 0.5) * 20;
+      leafPos[i * 3 + 1] = 0.5 + Math.random() * 6.5;
+      leafPos[i * 3 + 2] = 4 - Math.random() * 54;
+    }
+    const leafGeo = this._track(new THREE.BufferGeometry());
+    leafGeo.setAttribute('position', new THREE.BufferAttribute(leafPos, 3));
+    const leafMat = this._track(
+      new THREE.PointsMaterial({
+        color: 0x5c8c58,
+        size: 0.16,
+        transparent: true,
+        opacity: 0.72,
+      })
+    );
+    this.leafPoints = new THREE.Points(leafGeo, leafMat);
+    this.scene.add(this.leafPoints);
   }
 
   /**
@@ -272,10 +307,16 @@ export class HauntedScene {
     this.activeDustCount = Math.max(20, Math.floor(this.maxDustCount * preset.particleScale));
     this.activeEmberCount = Math.max(12, Math.floor(this.maxEmberCount * preset.particleScale));
     this.activeSmokeCount = Math.max(8, Math.floor(this.maxSmokeCount * preset.particleScale));
+    this.activeLeafCount = Math.max(10, Math.floor(this.maxLeafCount * preset.particleScale));
 
     this.dustPoints.geometry.setDrawRange(0, this.activeDustCount);
     this.emberPoints.geometry.setDrawRange(0, this.activeEmberCount);
     this.smokePoints.geometry.setDrawRange(0, this.activeSmokeCount);
+    this.leafPoints.geometry.setDrawRange(0, this.activeLeafCount);
+
+    for (const tl of this.torchLights) {
+      tl.visible = preset.id !== 'low';
+    }
 
     if (!preset.cameraFovEffects && this.camera.fov !== CONFIG.CAMERA.FOV) {
       this.camera.fov = CONFIG.CAMERA.FOV;
@@ -356,11 +397,15 @@ export class HauntedScene {
       1 - Math.exp(-6 * dt)
     );
 
-    // Fade moon & stars underground in Forbidden Cave
+    // Fade moon/sun underground & blend dusk sunlight vs silver moonlight
+    const sunBlend = biome.sunGlow || 0;
+    this._targetDisc.copy(this._moonDiscColor).lerp(this._sunDiscColor, sunBlend);
+    this.moonMat.color.lerp(this._targetDisc, blend);
+
     this._skyBlend = THREE.MathUtils.lerp(this._skyBlend, biome.skyVisible, blend);
     this.moonMat.opacity = this._skyBlend;
-    this.haloMat.opacity = 0.16 * this._skyBlend;
-    this.starMat.opacity = 0.65 * this._skyBlend;
+    this.haloMat.opacity = (0.16 + sunBlend * 0.1) * this._skyBlend;
+    this.starMat.opacity = 0.65 * (1 - sunBlend * 0.7) * this._skyBlend;
     const showSky = this._skyBlend > 0.02;
     this.moonGroup.visible = showSky;
     this.stars.visible = showSky;
@@ -444,6 +489,36 @@ export class HauntedScene {
       }
     }
     smokeAttr.needsUpdate = true;
+
+    // Falling leaves drifting diagonally through the breeze
+    const leafAttr = this.leafPoints.geometry.getAttribute('position');
+    const leafArr = leafAttr.array;
+    const leafLimit = this.activeLeafCount * 3;
+    for (let i = 0; i < leafLimit; i += 3) {
+      leafArr[i] += Math.sin(this.elapsed * 2.2 + i) * 0.75 * dt;
+      leafArr[i + 1] -= (0.65 + (i % 3) * 0.2) * dt;
+      leafArr[i + 2] += (isPlaying ? speed * 0.85 : 0.45) * dt;
+      if (leafArr[i + 1] < 0.15 || leafArr[i + 2] > 6) {
+        leafArr[i] = (Math.random() - 0.5) * 20;
+        leafArr[i + 1] = 5.5 + Math.random() * 2.2;
+        leafArr[i + 2] = -48 * Math.random();
+      }
+    }
+    leafAttr.needsUpdate = true;
+
+    // Update 2 pooled warm flickering torch lights on nearest active torches
+    if (this.graphicsPreset.id !== 'low') {
+      const torchCount = this.environment.getNearestTorchPositions(this._torchTargets);
+      for (let i = 0; i < this.torchLights.length; i++) {
+        const tl = this.torchLights[i];
+        if (i < torchCount) {
+          tl.position.copy(this._torchTargets[i]);
+          tl.intensity = 2.4 + Math.sin(this.elapsed * 14 + i * 2.3) * 0.55;
+        } else {
+          tl.intensity = THREE.MathUtils.lerp(tl.intensity, 0, 0.15);
+        }
+      }
+    }
 
     // Smooth third-person follow camera (tracks horizontal & vertical player movement)
     if (isPlaying) {
