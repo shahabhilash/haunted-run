@@ -35,13 +35,18 @@
           <button id="start-btn" class="btn-primary" type="button">
             Start Run
           </button>
-          <div class="gfx-selector" role="group" aria-label="Graphics Quality">
-            <span class="gfx-label">Graphics</span>
-            <div class="gfx-buttons">
-              <button class="gfx-btn" data-gfx="low" type="button">Low</button>
-              <button class="gfx-btn active" data-gfx="medium" type="button">Medium</button>
-              <button class="gfx-btn" data-gfx="high" type="button">High</button>
+          <div class="menu-settings-row">
+            <div class="gfx-selector" role="group" aria-label="Graphics Quality">
+              <span class="gfx-label">Graphics</span>
+              <div class="gfx-buttons">
+                <button class="gfx-btn" data-gfx="low" type="button">Low</button>
+                <button class="gfx-btn active" data-gfx="medium" type="button">Medium</button>
+                <button class="gfx-btn" data-gfx="high" type="button">High</button>
+              </div>
             </div>
+            <button id="menu-sound-btn" class="btn-sound" type="button" aria-pressed="false">
+              Sound: On
+            </button>
           </div>
           <p class="controls-hint">
             Desktop: A/D or Arrows &bull; Space/W/Up Jump &bull; S/Down Slide<br />
@@ -83,7 +88,9 @@
             <button id="hud-gfx-btn" class="btn-hud" type="button" title="Cycle Graphics Quality">
               GFX: Med
             </button>
-            <button id="menu-btn" class="btn-hud" type="button">Menu</button>
+            <button id="pause-btn" class="btn-hud" type="button" aria-label="Pause Game">
+              Pause
+            </button>
           </div>
         </div>
         <div id="powerup-bar" class="powerup-bar" aria-live="polite">
@@ -95,18 +102,52 @@
           </div>
         </div>
         <div id="event-alert" class="event-alert" aria-live="polite"></div>
+        <p id="mobile-hud-hint" class="mobile-hud-hint">
+          Swipe Left / Right to Switch Lanes &bull; Up to Jump &bull; Down to Slide
+        </p>
       </div>
 
-      <!-- Caught Overlay -->
+      <!-- Pause Overlay -->
+      <section id="pause-screen" class="overlay" aria-hidden="true">
+        <div class="menu-panel pause-panel">
+          <p class="menu-eyebrow">Run Paused</p>
+          <h2 class="game-title">Catch Your Breath</h2>
+          <p class="menu-subtitle">The entity waits just beyond the lantern light.</p>
+          <button id="resume-btn" class="btn-primary" type="button">Resume</button>
+          <button id="pause-sound-btn" class="btn-secondary" type="button">Sound: On</button>
+          <button id="pause-restart-btn" class="btn-secondary" type="button">Restart</button>
+          <button id="pause-menu-btn" class="btn-secondary" type="button">Main Menu</button>
+        </div>
+      </section>
+
+      <!-- Game Over / Caught Overlay -->
       <section id="caught-screen" class="overlay" aria-hidden="true">
         <div class="menu-panel caught-panel">
           <p class="menu-eyebrow">The Entity Caught You</p>
-          <h2 class="game-title">Consumed by Fog</h2>
+          <h2 class="game-title">Game Over</h2>
+          <div class="gameover-stats">
+            <div class="gameover-stat">
+              <span class="stat-label">Final Score</span>
+              <strong id="final-score">0</strong>
+            </div>
+            <div class="gameover-stat">
+              <span class="stat-label">Distance</span>
+              <strong id="final-distance">0m</strong>
+            </div>
+            <div class="gameover-stat">
+              <span class="stat-label">Coins</span>
+              <strong id="final-coins">0</strong>
+            </div>
+            <div class="gameover-stat">
+              <span class="stat-label">Chapter</span>
+              <strong id="final-chapter">1</strong>
+            </div>
+          </div>
           <p id="caught-summary" class="menu-subtitle">
             Every stumble draws it closer. Keep your footing and outrun the dark.
           </p>
           <button id="retry-btn" class="btn-primary" type="button">
-            Run Again
+            Restart
           </button>
           <button id="caught-menu-btn" class="btn-secondary" type="button">
             Main Menu

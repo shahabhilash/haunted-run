@@ -7,8 +7,13 @@ const loadingFill = document.getElementById('loading-progress-fill');
 const loadingStatus = document.getElementById('loading-status');
 const mainMenu = document.getElementById('main-menu');
 const hud = document.getElementById('hud');
+const pauseScreen = document.getElementById('pause-screen');
 const caughtScreen = document.getElementById('caught-screen');
 const caughtSummary = document.getElementById('caught-summary');
+const finalScoreEl = document.getElementById('final-score');
+const finalDistanceEl = document.getElementById('final-distance');
+const finalCoinsEl = document.getElementById('final-coins');
+const finalChapterEl = document.getElementById('final-chapter');
 const terrorVignette = document.getElementById('terror-vignette');
 const distortionOverlay = document.getElementById('supernatural-distortion');
 const dreadFill = document.getElementById('dread-fill');
@@ -24,7 +29,12 @@ const boostPill = document.getElementById('boost-pill');
 const boostTime = document.getElementById('boost-time');
 const eventAlertEl = document.getElementById('event-alert');
 const startBtn = document.getElementById('start-btn');
-const menuBtn = document.getElementById('menu-btn');
+const menuSoundBtn = document.getElementById('menu-sound-btn');
+const pauseBtn = document.getElementById('pause-btn');
+const resumeBtn = document.getElementById('resume-btn');
+const pauseSoundBtn = document.getElementById('pause-sound-btn');
+const pauseRestartBtn = document.getElementById('pause-restart-btn');
+const pauseMenuBtn = document.getElementById('pause-menu-btn');
 const hudGfxBtn = document.getElementById('hud-gfx-btn');
 const gfxButtons = Array.from(document.querySelectorAll('.gfx-btn'));
 const retryBtn = document.getElementById('retry-btn');
@@ -38,6 +48,9 @@ function updateUIForState(state) {
   hud.classList.toggle('visible', state === 'playing');
   hud.setAttribute('aria-hidden', state !== 'playing' ? 'true' : 'false');
 
+  pauseScreen.classList.toggle('visible', state === 'paused');
+  pauseScreen.setAttribute('aria-hidden', state !== 'paused' ? 'true' : 'false');
+
   caughtScreen.classList.toggle('visible', state === 'caught');
   caughtScreen.setAttribute('aria-hidden', state !== 'caught' ? 'true' : 'false');
 
@@ -46,6 +59,15 @@ function updateUIForState(state) {
     distortionOverlay.style.opacity = '0';
     eventAlertEl.classList.remove('visible');
   }
+}
+
+function syncSoundUI(muted) {
+  const label = muted ? 'Sound: Off' : 'Sound: On';
+  menuSoundBtn.textContent = label;
+  menuSoundBtn.classList.toggle('muted', muted);
+  menuSoundBtn.setAttribute('aria-pressed', muted ? 'true' : 'false');
+  pauseSoundBtn.textContent = label;
+  pauseSoundBtn.classList.toggle('muted', muted);
 }
 
 function syncGraphicsUI(level) {
@@ -103,7 +125,11 @@ function updateHud({
     eventAlertEl.classList.remove('visible');
   }
 
-  caughtSummary.textContent = `Score ${score.toLocaleString()} \u2022 ${Math.floor(distance)}m \u2022 ${coins} Coins \u2022 Ch ${chapter} \u2022 ${dodged} Dodged (${nearMisses} Near Misses)`;
+  finalScoreEl.textContent = score.toLocaleString();
+  finalDistanceEl.textContent = `${Math.floor(distance)}m`;
+  finalCoinsEl.textContent = String(coins);
+  finalChapterEl.textContent = String(chapter);
+  caughtSummary.textContent = `${dodged} hazards dodged \u2022 ${nearMisses} near misses`;
 
   if (aiState === 'hidden' || aiState === 'vanishing') {
     dreadStatus.textContent = 'Vanished...';
@@ -151,7 +177,27 @@ function bootstrap() {
     game.startRun();
   });
 
-  menuBtn.addEventListener('click', () => {
+  menuSoundBtn.addEventListener('click', () => {
+    syncSoundUI(game.toggleMute());
+  });
+
+  pauseBtn.addEventListener('click', () => {
+    game.pauseRun();
+  });
+
+  resumeBtn.addEventListener('click', () => {
+    game.resumeRun();
+  });
+
+  pauseSoundBtn.addEventListener('click', () => {
+    syncSoundUI(game.toggleMute());
+  });
+
+  pauseRestartBtn.addEventListener('click', () => {
+    game.startRun();
+  });
+
+  pauseMenuBtn.addEventListener('click', () => {
     game.returnToMenu();
   });
 
@@ -162,6 +208,8 @@ function bootstrap() {
   caughtMenuBtn.addEventListener('click', () => {
     game.returnToMenu();
   });
+
+  syncSoundUI(game.isMuted());
 
   for (const btn of gfxButtons) {
     btn.addEventListener('click', () => {

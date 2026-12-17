@@ -479,9 +479,11 @@ export class Ghost {
 
       case 'caught': {
         this.stateTimer -= dt;
+        const catchProgress = 1 - Math.max(0, this.stateTimer / 1.25);
         this.opacity = 1;
         this.targetX = playerPosition.x;
-        this.targetZ = 0.55;
+        // Sweep right into the runner & rise dramatically
+        this.targetZ = THREE.MathUtils.lerp(1.4, 0.35, catchProgress);
         break;
       }
     }

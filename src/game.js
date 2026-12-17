@@ -178,6 +178,7 @@ export class Game {
     this.hitFlash = 0;
     this.eventAlert = null;
     this.eventAlertTimer = 0;
+    this.caughtAudioPlayed = false;
   }
 
   getMultiplier() {
@@ -208,6 +209,7 @@ export class Game {
 
   setMenuReady() {
     this.state = 'menu';
+    this.audio.setPaused(false);
     this._resetRunStats();
     this.player.reset();
     this.player.setPowerUpVisuals({ hasShield: false, hasBoost: false });
@@ -219,6 +221,7 @@ export class Game {
 
   startRun() {
     this.audio.unlock();
+    this.audio.setPaused(false);
     if (document.activeElement && typeof document.activeElement.blur === 'function') {
       document.activeElement.blur();
     }
@@ -233,8 +236,41 @@ export class Game {
     this.onStateChange(this.state);
   }
 
+  pauseRun() {
+    if (this.state !== 'playing' || this.ghost.aiState === 'caught') return;
+    this.state = 'paused';
+    this.audio.setPaused(true);
+    this.onStateChange(this.state);
+  }
+
+  resumeRun() {
+    if (this.state !== 'paused') return;
+    this.audio.unlock();
+    this.audio.setPaused(false);
+    this.lastTime = performance.now();
+    this.state = 'playing';
+    this.onStateChange(this.state);
+  }
+
+  togglePause() {
+    if (this.state === 'playing') {
+      this.pauseRun();
+    } else if (this.state === 'paused') {
+      this.resumeRun();
+    }
+  }
+
+  toggleMute() {
+    return this.audio.toggleMute();
+  }
+
+  isMuted() {
+    return this.audio.muted;
+  }
+
   returnToMenu() {
     this.state = 'menu';
+    this.audio.setPaused(false);
     this._resetRunStats();
     this.player.reset();
     this.player.setPowerUpVisuals({ hasShield: false, hasBoost: false });
@@ -286,8 +322,14 @@ export class Game {
         this.player.slide();
         this.audio.playSlide();
         this.ghost.registerCleanDodge(0.02);
-      } else if (code === 'Escape') {
-        this.returnToMenu();
+      } else if (code === 'Escape' || code === 'KeyP') {
+        this.pauseRun();
+      }
+    } else if (this.state === 'paused') {
+      if (event.repeat) return;
+      if (event.code === 'Escape' || event.code === 'KeyP' || event.code === 'Space') {
+        event.preventDefault();
+        this.resumeRun();
       }
     } else if (
       (this.state === 'menu' || this.state === 'caught') &&
@@ -389,8 +431,19 @@ export class Game {
     const dt = Math.min((now - this.lastTime) / 1000, 0.05);
     this.lastTime = now;
 
+    if (this.state === 'paused') {
+      this.hauntedScene.render();
+      this.rafId = requestAnimationFrame(this._tick);
+      return;
+    }
+
     const isPlaying = this.state === 'playing';
     const isCatchSequence = isPlaying && this.ghost.aiState === 'caught';
+
+    if (isCatchSequence && !this.caughtAudioPlayed) {
+      this.caughtAudioPlayed = true;
+      this.audio.playGameOver();
+    }
 
     if (isPlaying && !isCatchSequence) {
       this.currentSpeed = Math.min(
@@ -499,6 +552,15 @@ export class Game {
     );
 
     this.ghost.update(dt, isPlaying, this.player.group.position);
+
+    this.audio.updateContinuous(dt, {
+      isPlaying: isPlaying && !isCatchSequence,
+      isGrounded: this.player.isGrounded,
+      speed: activeSpeed,
+      pressure: this.ghost.pressure,
+      chaseActive: this.chaseSequenceTimer > 0,
+      ghostVisible: this.ghost.group.visible,
+    });
 
     const chaseFactor = !isPlaying
       ? 0
