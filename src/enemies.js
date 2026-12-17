@@ -20,7 +20,7 @@ export const ENEMY_ROSTER = {
     biomes: null, // Appears across all biomes, favors dark/forest/cave
     preferredBiomes: ['cursed_temple', 'haunted_forest', 'forbidden_cave'],
     warningLabel: 'The Crawler Ahead — Jump or Dodge!',
-    severity: 0.34,
+    severity: 0.58,
     maxHp: 1,
   },
   phantom: {
@@ -30,7 +30,7 @@ export const ENEMY_ROSTER = {
     biomes: null,
     preferredBiomes: ['haunted_forest', 'dead_village', 'haunted_palace'],
     warningLabel: 'The Phantom Shifting Lanes — Watch Its Path!',
-    severity: 0.38,
+    severity: 0.58,
     maxHp: 2,
   },
   screamer: {
@@ -40,7 +40,7 @@ export const ENEMY_ROSTER = {
     biomes: null,
     preferredBiomes: ['dead_village', 'haunted_forest', 'haunted_palace'],
     warningLabel: 'Banshee Presence Nearby!',
-    severity: 0.08, // Visual/audio scare & minor Hunter rattle, never blocks lanes
+    severity: 0.14, // Visual/audio scare & minor Hunter rattle, never blocks lanes
     maxHp: 1,
   },
   brute: {
@@ -50,7 +50,7 @@ export const ENEMY_ROSTER = {
     biomes: ['cursed_temple', 'forbidden_cave', 'haunted_palace'],
     preferredBiomes: ['cursed_temple', 'forbidden_cave', 'haunted_palace'],
     warningLabel: 'The Brute Blocking Road — Switch Lanes!',
-    severity: 0.46,
+    severity: 0.75,
     maxHp: 3,
   },
   shadow_twins: {
@@ -60,7 +60,7 @@ export const ENEMY_ROSTER = {
     biomes: ['haunted_palace', 'cursed_temple', 'dead_village'],
     preferredBiomes: ['haunted_palace', 'cursed_temple', 'dead_village'],
     warningLabel: 'Shadow Twins Ahead — Take the Lit Lane!',
-    severity: 0.42,
+    severity: 0.65,
     maxHp: 2,
   },
 };
@@ -755,12 +755,12 @@ export class EnemyManager {
     if (!isPlaying || speed <= 0) return;
 
     this.distanceSinceSpawn += speed * dt;
-    // Limit to one active ghost encounter at a time for clean readability
+    // Limit to one active ghost encounter at a time, scaling frequency smoothly with elapsed difficulty
     if (
       this.activeEnemies.length === 0 &&
       this.distanceSinceSpawn >= this.nextSpawnDistance
     ) {
-      const spawnZ = -Math.max(60, speed * 4.0);
+      const spawnZ = -Math.max(66, speed * 3.8);
       const blockedByObstacle = hasObstacleNearZ
         ? hasObstacleNearZ(spawnZ, 15)
         : false;
@@ -770,8 +770,8 @@ export class EnemyManager {
         if (chosenId) {
           this._spawnEnemy(chosenId, speed);
           this.distanceSinceSpawn = 0;
-          const difficulty = THREE.MathUtils.clamp(totalDistance / 520, 0, 1);
-          this.nextSpawnDistance = THREE.MathUtils.lerp(48, 32, difficulty);
+          const difficulty = THREE.MathUtils.clamp(totalDistance / 900, 0, 1);
+          this.nextSpawnDistance = THREE.MathUtils.lerp(46, 28, difficulty);
         }
       } else {
         // Delay slightly to maintain fair separation from nearby obstacles

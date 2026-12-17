@@ -290,7 +290,7 @@ export class Ghost {
 
   _triggerCatchAttack() {
     this.aiState = 'caught';
-    this.stateTimer = 1.25;
+    this.stateTimer = CONFIG.GHOST.CATCH_DURATION;
     this.opacity = 1;
     this.shakeIntensity = 0.75;
   }
@@ -485,11 +485,12 @@ export class Ghost {
 
       case 'caught': {
         this.stateTimer -= dt;
-        const catchProgress = 1 - Math.max(0, this.stateTimer / 1.25);
+        const catchProgress =
+          1 - Math.max(0, this.stateTimer / CONFIG.GHOST.CATCH_DURATION);
         this.opacity = 1;
         this.targetX = playerPosition.x;
-        // Sweep right into the runner & rise dramatically
-        this.targetZ = THREE.MathUtils.lerp(1.4, 0.35, catchProgress);
+        // Rapid dramatic capture sweep straight into the runner
+        this.targetZ = THREE.MathUtils.lerp(1.4, 0.28, catchProgress);
         break;
       }
     }

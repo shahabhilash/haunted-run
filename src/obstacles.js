@@ -23,6 +23,29 @@ export const OBSTACLE_TYPES = [
   'falling_wood_bridge',
 ];
 
+// Direct serious collisions end the run without shield; lighter grazes escalate ghost pressure rapidly
+const OBSTACLE_SEVERITY = {
+  fire_wall: 0.62,
+  falling_pillar: 0.68,
+  shadow_barrier: 0.44,
+  ghost_block: 0.6,
+  broken_bridge: 0.74,
+  falling_tree: 0.64,
+  flying_spirits: 0.44,
+  collapsing_tunnel: 0.76,
+  ghost_hands: 0.46,
+  fog_attack: 0.36,
+  rolling_stone: 0.7,
+  hanging_chains: 0.42,
+  ancient_gate: 0.74,
+  narrow_passage: 0.66,
+  underground_crystal: 0.62,
+  cracked_road: 0.42,
+  collapsing_platform: 0.7,
+  broken_stairs: 0.6,
+  falling_wood_bridge: 0.72,
+};
+
 export const ROUTE_CONFIGS = {
   left: {
     id: 'left',
@@ -339,17 +362,18 @@ export class ObstacleManager {
     this.poolByType.get('branching_route').push(this._createBranchingRouteTemplate());
   }
 
-  getDifficulty(distance, speed) {
-    const distFactor = THREE.MathUtils.clamp(distance / 420, 0, 1);
+  getDifficulty(distance, speed, elapsedTime = null) {
+    const t = elapsedTime !== null ? elapsedTime : distance / 13.5;
+    const timeFactor = THREE.MathUtils.clamp(t / 120, 0, 1);
     const speedFactor = THREE.MathUtils.clamp(
       (speed - CONFIG.RUN_SPEED) / (CONFIG.MAX_RUN_SPEED - CONFIG.RUN_SPEED),
       0,
       1
     );
-    return THREE.MathUtils.clamp(distFactor * 0.65 + speedFactor * 0.35, 0, 1);
+    return THREE.MathUtils.clamp(timeFactor * 0.65 + speedFactor * 0.35, 0, 1);
   }
 
-  _selectNextEventType(distance, difficulty, biomeId = null) {
+  _selectNextEventType(distance, difficulty, biomeId = null, elapsedTime = null) {
     // Active branching route determines obstacle theme for its duration
     if (this.activeRoute && this.routeRemainingEvents > 0) {
       const routePool = ROUTE_CONFIGS[this.activeRoute].obstacles;
@@ -360,17 +384,26 @@ export class ObstacleManager {
       return routePool[Math.floor(Math.random() * routePool.length)];
     }
 
+    const t = elapsedTime !== null ? elapsedTime : distance / 13.5;
+
     let pool;
-    if (distance < 65) {
+    if (t < 30 && distance < 380) {
+      // 0-30s: Simple, immediately readable obstacles
+      pool = ['fire_wall', 'ghost_block', 'shadow_barrier', 'broken_bridge'];
+    } else if (t < 60 && distance < 860) {
+      // 30-60s: Moderate lane-switching & agility hazards
       pool = [
         'fire_wall',
         'ghost_block',
-        'falling_pillar',
         'shadow_barrier',
         'broken_bridge',
+        'falling_tree',
+        'flying_spirits',
         'rolling_stone',
+        'ghost_hands',
       ];
-    } else if (distance < 190) {
+    } else if (t < 90 && distance < 1450) {
+      // 60-90s: Falling objects & complex obstacle variety
       pool = [
         'fire_wall',
         'falling_pillar',
@@ -384,18 +417,19 @@ export class ObstacleManager {
         'rolling_stone',
         'hanging_chains',
         'cracked_road',
-        'broken_stairs',
+        'collapsing_platform',
         'falling_wood_bridge',
       ];
     } else {
+      // 90-120s & 120s+ Extreme Survival: full hazard repertoire
       pool = OBSTACLE_TYPES;
     }
 
     const biome = biomeId
       ? CONFIG.BIOMES.find((b) => b.id === biomeId)
       : null;
-    if (biome && distance >= 65 && Math.random() < 0.55) {
-      const biomePool = biome.obstacles.filter((t) => pool.includes(t));
+    if (biome && t >= 30 && Math.random() < 0.55) {
+      const biomePool = biome.obstacles.filter((obs) => pool.includes(obs));
       if (biomePool.length > 0) {
         pool = biomePool;
       }
@@ -913,7 +947,7 @@ export class ObstacleManager {
       boxes: [],
       animParts,
       posture,
-      severity,
+      severity: OBSTACLE_SEVERITY[type] ?? severity,
       hit: false,
       dodged: false,
       nearMissCandidate: false,
@@ -1088,32 +1122,35 @@ export class ObstacleManager {
         part.pivot.rotation.z =
           Math.sin(this.elapsed * 3.2 + part.phase) * 0.14;
       } else if (part.kind === 'fall_pillar') {
-        if (z > -40 && part.progress < 1) {
+        const triggerZ = -Math.max(40, speed * 2.2);
+        if (z > triggerZ && part.progress < 1) {
           if (part.progress === 0 && !ev.triggerSoundPlayed) {
             ev.triggerSoundPlayed = true;
             this.onObstacleTrigger(ev.type);
           }
-          part.progress = Math.min(1, part.progress + dt * 2.2);
+          part.progress = Math.min(1, part.progress + dt * 2.5);
           const eased = part.progress * part.progress;
           part.pivot.rotation.z = part.sideSign * eased * (Math.PI / 2 - 0.05);
         }
       } else if (part.kind === 'fall_tree') {
-        if (z > -42 && part.progress < 1) {
+        const triggerZ = -Math.max(42, speed * 2.2);
+        if (z > triggerZ && part.progress < 1) {
           if (part.progress === 0 && !ev.triggerSoundPlayed) {
             ev.triggerSoundPlayed = true;
             this.onObstacleTrigger(ev.type);
           }
-          part.progress = Math.min(1, part.progress + dt * 2.1);
+          part.progress = Math.min(1, part.progress + dt * 2.4);
           const eased = part.progress * part.progress;
           part.pivot.rotation.z = eased * part.targetAngle;
         }
       } else if (part.kind === 'slam_slab') {
-        if (z > -36 && part.progress < 1) {
+        const triggerZ = -Math.max(36, speed * 2.0);
+        if (z > triggerZ && part.progress < 1) {
           if (part.progress === 0 && !ev.triggerSoundPlayed) {
             ev.triggerSoundPlayed = true;
             this.onObstacleTrigger(ev.type);
           }
-          part.progress = Math.min(1, part.progress + dt * 2.6);
+          part.progress = Math.min(1, part.progress + dt * 2.8);
           const eased = part.progress * part.progress;
           const startY = ev.type === 'ancient_gate' ? 4.0 : 4.4;
           part.mesh.position.y = THREE.MathUtils.lerp(startY, 1.38, eased);
@@ -1263,12 +1300,15 @@ export class ObstacleManager {
     isInvulnerable,
     biomeId = null,
     playerLaneIndex = 1,
-    hasEnemyNearZ = null
+    hasEnemyNearZ = null,
+    elapsedTime = null
   ) {
     this.elapsed += dt;
     if (!isPlaying || speed <= 0) return;
 
-    const difficulty = this.getDifficulty(totalDistance, speed);
+    const effectiveTime =
+      elapsedTime !== null ? elapsedTime : totalDistance / 13.5;
+    const difficulty = this.getDifficulty(totalDistance, speed, effectiveTime);
 
     this.distanceSinceLastSpawn += speed * dt;
     this.distanceSinceBranch += speed * dt;
@@ -1277,7 +1317,7 @@ export class ObstacleManager {
       this.activeEvents.length < 2 &&
       this.distanceSinceLastSpawn >= this.nextSpawnDistance
     ) {
-      const spawnZ = -Math.max(66, speed * 4.4);
+      const spawnZ = -Math.max(72, speed * 3.8);
       const blockedByEnemy = hasEnemyNearZ ? hasEnemyNearZ(spawnZ, 15) : false;
 
       if (blockedByEnemy) {
@@ -1292,17 +1332,23 @@ export class ObstacleManager {
           this.distanceSinceBranch = 0;
           this.nextBranchDistance = 95;
         } else {
-          nextType = this._selectNextEventType(totalDistance, difficulty, biomeId);
+          nextType = this._selectNextEventType(
+            totalDistance,
+            difficulty,
+            biomeId,
+            effectiveTime
+          );
         }
 
         this._spawnEvent(nextType, difficulty, speed);
         this.distanceSinceLastSpawn = 0;
 
-        const reactionSeconds = THREE.MathUtils.lerp(2.75, 1.85, difficulty);
+        // Progressive time-based reaction window (2.65s -> 1.24s in extreme survival, always fair)
+        const reactionSeconds = THREE.MathUtils.lerp(2.65, 1.24, difficulty);
         const postureBonus =
-          this.lastPosture === 'jump' || this.lastPosture === 'slide' ? 5.0 : 0;
+          this.lastPosture === 'jump' || this.lastPosture === 'slide' ? 4.2 : 0;
         this.nextSpawnDistance = Math.max(
-          28,
+          24,
           speed * reactionSeconds + postureBonus
         );
       }

@@ -273,6 +273,8 @@ export class Game {
   _resetRunStats() {
     const modeCfg =
       CONFIG.GAME_MODES[this.gameMode] || CONFIG.GAME_MODES.standard;
+    this.runElapsedTime = 0;
+    this.lateChaseTriggered = false;
     this.currentSpeed = CONFIG.RUN_SPEED * modeCfg.speedScale;
     this.distance = 0;
     this.score = 0;
@@ -342,11 +344,36 @@ export class Game {
     return this.boostTimer > 0 ? comboMult * 2 : comboMult;
   }
 
+  /**
+   * Computes smooth time-based speed across the 5 survival phases (in-memory).
+   */
+  _computeTargetRunSpeed(elapsedSec, modeCfg) {
+    let baseSpeed;
+    if (elapsedSec < 120) {
+      const phases = CONFIG.DIFFICULTY_PHASES;
+      baseSpeed = CONFIG.EXTREME_START_SPEED;
+      for (const p of phases) {
+        if (elapsedSec >= p.startSec && elapsedSec < p.endSec) {
+          const t = (elapsedSec - p.startSec) / (p.endSec - p.startSec);
+          baseSpeed = p.startSpeed + (p.endSpeed - p.startSpeed) * t;
+          break;
+        }
+      }
+    } else {
+      // 120s+ Extreme Survival: smoothly approach MAX_RUN_SPEED cap without sudden jumps
+      const extra = elapsedSec - 120;
+      const capSpan = CONFIG.MAX_RUN_SPEED - CONFIG.EXTREME_START_SPEED;
+      baseSpeed =
+        CONFIG.EXTREME_START_SPEED + capSpan * (1 - Math.exp(-extra / 35));
+    }
+    return baseSpeed * modeCfg.speedScale;
+  }
+
   _handleObstacleHit(severity) {
     if (this.shieldTimer > 0) {
-      // Shield absorbs the impact with zero chase pressure or combo loss
+      // Shield absorbs 1 impact cleanly with brief anti-double-trigger cooldown
       this.shieldTimer = 0;
-      this.hitCooldownTimer = 1.1;
+      this.hitCooldownTimer = CONFIG.PROGRESSION.HIT_COOLDOWN;
       this.audio.playShieldBreak();
       this.eventAlert = 'Shield Absorbed Impact!';
       this.eventAlertTimer = 1.6;
@@ -354,11 +381,17 @@ export class Game {
     }
 
     this.combo = 0;
-    this.hitCooldownTimer = 1.1;
+    this.hitCooldownTimer = CONFIG.PROGRESSION.HIT_COOLDOWN;
     this.hitFlash = 1.0;
     this.player.triggerStumble();
     this.audio.playStumble();
-    this.ghost.registerMistake(severity);
+
+    if (severity >= CONFIG.PROGRESSION.LETHAL_SEVERITY) {
+      // Single serious collision ends the run via immediate ghost capture
+      this.ghost.registerMistake(1.0);
+    } else {
+      this.ghost.registerMistake(severity);
+    }
   }
 
   setMenuReady() {
@@ -664,14 +697,25 @@ export class Game {
     if (isPlaying && !isCatchSequence) {
       const modeCfg =
         CONFIG.GAME_MODES[this.gameMode] || CONFIG.GAME_MODES.standard;
-      this.currentSpeed = Math.min(
-        CONFIG.MAX_RUN_SPEED * modeCfg.speedScale,
-        this.currentSpeed + CONFIG.SPEED_RAMP_PER_SEC * modeCfg.speedScale * dt
+      this.runElapsedTime += dt;
+      this.currentSpeed = this._computeTargetRunSpeed(
+        this.runElapsedTime,
+        modeCfg
       );
+
+      // 90-120s & 120s+: heighten ghost chase intensity
+      if (!this.lateChaseTriggered && this.runElapsedTime >= 90) {
+        this.lateChaseTriggered = true;
+        this.chaseSequenceTimer = Math.max(
+          this.chaseSequenceTimer,
+          CONFIG.PROGRESSION.CHASE_SEQUENCE_DURATION
+        );
+      }
+
       if (modeCfg.pressureScale > 1 && this.ghost.aiState !== 'caught') {
         this.ghost.pressure = Math.min(
           0.98,
-          this.ghost.pressure + 0.008 * (modeCfg.pressureScale - 1) * dt
+          this.ghost.pressure + 0.012 * (modeCfg.pressureScale - 1) * dt
         );
       }
       const effectiveSpeed =
@@ -783,7 +827,8 @@ export class Game {
       isInvulnerable,
       this.currentBiomeId,
       this.player.laneIndex,
-      (z, m) => this.enemies.hasEnemyNearZ(z, m)
+      (z, m) => this.enemies.hasEnemyNearZ(z, m),
+      this.runElapsedTime
     );
 
     this.enemies.update(

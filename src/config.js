@@ -21,11 +21,21 @@ export const CONFIG = {
     MILESTONE_METERS: [100, 250, 500, 750, 1000],
     MAX_COMBO_MULTIPLIER: 5,
     COMBO_STEP_PER_MULTIPLIER: 4,
-    SHIELD_DURATION: 9.0,
-    BOOST_DURATION: 5.0,
-    BOOST_SPEED_BONUS: 5.5,
+    SHIELD_DURATION: 8.0,
+    BOOST_DURATION: 4.5,
+    BOOST_SPEED_BONUS: 5.0,
     CHASE_SEQUENCE_DURATION: 6.5,
+    LETHAL_SEVERITY: 0.55,
+    HIT_COOLDOWN: 0.28,
   },
+
+  // Smooth time-based difficulty curve (0-30s, 30-60s, 60-90s, 90-120s, 120s+)
+  DIFFICULTY_PHASES: [
+    { startSec: 0, endSec: 30, startSpeed: 11.2, endSpeed: 14.5, minGapSec: 2.65, maxGapSec: 2.35 },
+    { startSec: 30, endSec: 60, startSpeed: 14.5, endSpeed: 18.2, minGapSec: 2.35, maxGapSec: 1.95 },
+    { startSec: 60, endSec: 90, startSpeed: 18.2, endSpeed: 22.0, minGapSec: 1.95, maxGapSec: 1.6 },
+    { startSec: 90, endSec: 120, startSpeed: 22.0, endSpeed: 25.5, minGapSec: 1.6, maxGapSec: 1.32 },
+  ],
 
   // Supernatural Projectile Combat & Limited Ammo (strictly in-memory)
   COMBAT: {
@@ -41,13 +51,14 @@ export const CONFIG = {
   },
 
   // Player movement & physics
-  RUN_SPEED: 11.5,
-  MAX_RUN_SPEED: 19.5,
-  SPEED_RAMP_PER_SEC: 0.085,
-  LANE_SWITCH_SPEED: 17,
-  JUMP_VELOCITY: 12.6,
-  GRAVITY: 34,
-  FAST_FALL_GRAVITY: 68,
+  RUN_SPEED: 11.2,
+  MAX_RUN_SPEED: 28.5,
+  EXTREME_START_SPEED: 25.5,
+  SPEED_RAMP_PER_SEC: 0.12,
+  LANE_SWITCH_SPEED: 18.5,
+  JUMP_VELOCITY: 12.8,
+  GRAVITY: 35,
+  FAST_FALL_GRAVITY: 70,
   SLIDE_DURATION: 0.72,
   JUMP_BUFFER_TIME: 0.16,
   SLIDE_BUFFER_TIME: 0.16,
@@ -115,24 +126,25 @@ export const CONFIG = {
     nightmare: {
       id: 'nightmare',
       label: 'Nightmare',
-      speedScale: 1.18,
-      pressureScale: 1.32,
+      speedScale: 1.14,
+      pressureScale: 1.35,
     },
   },
   DEFAULT_MODE: 'standard',
 
   // Supernatural Ghost Antagonist & Chase-Pressure System
   GHOST: {
-    MIN_CHASE_Z: 1.15,
-    MAX_CHASE_Z: 4.4,
-    LUNGE_Z: 0.88,
+    MIN_CHASE_Z: 1.1,
+    MAX_CHASE_Z: 4.3,
+    LUNGE_Z: 0.85,
     REAPPEAR_START_Z: -4.2,
     AGGRESSION_RAMP_SECONDS: 90,
+    CATCH_DURATION: 0.62,
     BASE_PRESSURE: 0.18,
-    MISTAKE_CURB_BUMP: 0.22,
-    CLEAN_DECAY_RATE: 0.045,
-    PASSIVE_CREEP_BASE: 0.015,
-    PASSIVE_CREEP_MAX: 0.055,
+    MISTAKE_CURB_BUMP: 0.28,
+    CLEAN_DECAY_RATE: 0.042,
+    PASSIVE_CREEP_BASE: 0.022,
+    PASSIVE_CREEP_MAX: 0.088,
     LATERAL_OFFSET: 1.05,
   },
 
