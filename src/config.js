@@ -1,0 +1,44 @@
+export const CONFIG = {
+  // Three running lanes: left (-1), center (0), right (+1)
+  LANES: [-2.5, 0, 2.5],
+  DEFAULT_LANE_INDEX: 1,
+  LANE_WIDTH: 2.5,
+  ROAD_WIDTH: 8.4,
+
+  // Infinite scrolling track segments
+  SEGMENT_LENGTH: 28,
+  SEGMENT_COUNT: 7,
+
+  // Player movement
+  RUN_SPEED: 11.5,
+  LANE_SWITCH_SPEED: 13,
+
+  // Camera framing
+  CAMERA: {
+    FOV: 58,
+    NEAR: 0.1,
+    FAR: 180,
+    MENU_POS: { x: 2.9, y: 2.5, z: 5.4 },
+    MENU_LOOK_AT: { x: -0.3, y: 1.4, z: -6.0 },
+    PLAY_POS: { x: 0, y: 4.1, z: 7.2 },
+    PLAY_LOOK_AT: { x: 0, y: 1.4, z: -9.5 },
+    TRANSITION_SPEED: 4.2,
+  },
+
+  // Atmospheric horror palette
+  COLORS: {
+    SKY_BG: 0x070910,
+    FOG: 0x090d17,
+    FOG_DENSITY: 0.024,
+    HEMI_SKY: 0x4f689c,
+    HEMI_GROUND: 0x100e16,
+    MOONLIGHT: 0xa2beff,
+    RIM_LIGHT: 0x4a6494,
+    MOON_DISC: 0xdce8ff,
+    LANTERN_WARM: 0xff9a3c,
+    GROUND_OUTER: 0x11141c,
+    STONE_CURB: 0x2a2e39,
+    BARK: 0x1c181a,
+    IRON: 0x171920,
+  },
+};

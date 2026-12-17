@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <title>THE HAUNTED RUN</title>
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game-canvas" aria-label="The Haunted Run 3D Scene"></canvas>
+
+      <!-- Loading Screen -->
+      <div id="loading-screen" class="overlay" aria-live="polite">
+        <div class="loading-card">
+          <h1 class="game-title">The Haunted Run</h1>
+          <div class="loading-bar-track" role="progressbar" aria-valuemin="0" aria-valuemax="100">
+            <div id="loading-progress-fill"></div>
+          </div>
+          <p id="loading-status">Awakening the night...</p>
+        </div>
+      </div>
+
+      <!-- Main Menu -->
+      <section id="main-menu" class="overlay" aria-hidden="true">
+        <div class="menu-panel">
+          <p class="menu-eyebrow">3D Horror Endless Runner</p>
+          <h1 class="game-title">The Haunted Run</h1>
+          <p class="menu-subtitle">
+            Hold your lantern close and keep to the moonlit stone road.
+            The fog never sleeps.
+          </p>
+          <button id="start-btn" class="btn-primary" type="button">
+            Start Run
+          </button>
+          <p class="controls-hint">
+            Desktop: A / D or Left / Right Arrows &bull; Mobile: Swipe Left / Right
+          </p>
+        </div>
+      </section>
+
+      <!-- Minimal HUD -->
+      <div id="hud" class="overlay" aria-hidden="true">
+        <div class="hud-top-bar">
+          <button id="menu-btn" class="btn-hud" type="button">Menu</button>
+        </div>
+      </div>
+
+      <!-- WebGL Error Screen -->
+      <div id="error-screen" class="overlay" aria-hidden="true">
+        <div class="menu-panel">
+          <h2 class="game-title">WebGL Unavailable</h2>
+          <p class="menu-subtitle">
+            Your browser or device could not initialize a 3D WebGL context.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
