@@ -25,6 +25,7 @@ export class Player {
     this.jumpBufferTimer = 0;
     this.slideBufferTimer = 0;
     this.landingTimer = 0;
+    this.stumbleTimer = 0;
     this.distanceRun = 0;
 
     // Reusable collision box to avoid per-frame allocations
@@ -275,6 +276,10 @@ export class Player {
     }
   }
 
+  triggerStumble() {
+    this.stumbleTimer = 0.35;
+  }
+
   _startJump() {
     this.isGrounded = false;
     this.isJumping = true;
@@ -338,6 +343,7 @@ export class Player {
     this.jumpBufferTimer = 0;
     this.slideBufferTimer = 0;
     this.landingTimer = 0;
+    this.stumbleTimer = 0;
     this.distanceRun = 0;
     this.animTime = 0;
   }
@@ -349,10 +355,14 @@ export class Player {
   update(dt, isPlaying) {
     this.animTime += dt;
 
-    // Smooth lateral lane transition
+    // Smooth lateral lane transition with exact center snap (zero drift)
     const dx = this.targetX - this.group.position.x;
-    const laneStep = 1 - Math.exp(-CONFIG.LANE_SWITCH_SPEED * dt);
-    this.group.position.x += dx * laneStep;
+    if (Math.abs(dx) < 0.004) {
+      this.group.position.x = this.targetX;
+    } else {
+      const laneStep = 1 - Math.exp(-CONFIG.LANE_SWITCH_SPEED * dt);
+      this.group.position.x += dx * laneStep;
+    }
 
     // Subtle banking lean into turns
     const targetBank = THREE.MathUtils.clamp(-dx * 0.12, -0.26, 0.26);
@@ -382,6 +392,7 @@ export class Player {
       if (this.jumpBufferTimer > 0) this.jumpBufferTimer = Math.max(0, this.jumpBufferTimer - dt);
       if (this.slideBufferTimer > 0) this.slideBufferTimer = Math.max(0, this.slideBufferTimer - dt);
       if (this.landingTimer > 0) this.landingTimer = Math.max(0, this.landingTimer - dt);
+      if (this.stumbleTimer > 0) this.stumbleTimer = Math.max(0, this.stumbleTimer - dt);
 
       // Vertical physics (gravity + landing)
       if (!this.isGrounded) {
@@ -485,9 +496,10 @@ export class Player {
 
     const squash = this.landingTimer > 0 ? 0.88 : 1.0;
     const bounce = this.landingTimer > 0 ? -0.06 : Math.abs(Math.sin(stride)) * 0.11;
+    const stumbleTilt = this.stumbleTimer > 0 ? Math.sin(this.stumbleTimer * 28) * 0.24 : 0;
 
     this.rig.position.y = THREE.MathUtils.lerp(this.rig.position.y, bounce, blend);
-    this.rig.rotation.x = THREE.MathUtils.lerp(this.rig.rotation.x, -0.14, blend);
+    this.rig.rotation.x = THREE.MathUtils.lerp(this.rig.rotation.x, -0.14 + stumbleTilt, blend);
     this.rig.scale.y = THREE.MathUtils.lerp(this.rig.scale.y, squash, blend);
     this.headGroup.rotation.x = THREE.MathUtils.lerp(this.headGroup.rotation.x, 0.08, blend);
     this.headGroup.rotation.y = Math.sin(stride * 0.5) * 0.06;

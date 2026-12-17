@@ -70,6 +70,14 @@ export class Game {
         this.eventAlert = `Near Miss! +${pts}`;
         this.eventAlertTimer = 1.4;
       },
+      onRouteSelect: (routeId, routeLabel) => {
+        const pts = CONFIG.PROGRESSION.ROUTE_EXPLORER_BONUS * this.getMultiplier();
+        this.score += pts;
+        this.audio.playMilestone();
+        this.ghost.registerCleanDodge(0.08);
+        this.eventAlert = `${routeLabel} (+${pts})`;
+        this.eventAlertTimer = 2.4;
+      },
     });
 
     this.pickups = new PickupManager(this.hauntedScene.scene, {
@@ -96,6 +104,7 @@ export class Game {
     this._resetRunStats();
 
     this._onResize = this._handleResize.bind(this);
+    this._onBlur = this._clearTouchState.bind(this);
     this._onKeyDown = this._handleKeyDown.bind(this);
     this._onTouchStart = this._handleTouchStart.bind(this);
     this._onTouchMove = this._handleTouchMove.bind(this);
@@ -103,6 +112,7 @@ export class Game {
     this._tick = this._loop.bind(this);
 
     window.addEventListener('resize', this._onResize);
+    window.addEventListener('blur', this._onBlur);
     window.addEventListener('keydown', this._onKeyDown);
     this.canvas.addEventListener('touchstart', this._onTouchStart, {
       passive: true,
@@ -135,17 +145,26 @@ export class Game {
         break;
       case 'falling_pillar':
       case 'collapsing_tunnel':
+      case 'rolling_stone':
+      case 'ancient_gate':
+      case 'collapsing_platform':
+      case 'cracked_road':
+      case 'broken_stairs':
         this.audio.playStoneCrash();
         break;
       case 'falling_tree':
+      case 'falling_wood_bridge':
         this.audio.playTreeCrack();
         break;
       case 'shadow_barrier':
       case 'flying_spirits':
       case 'ghost_block':
+      case 'hanging_chains':
+      case 'narrow_passage':
         this.audio.playShadowWhoosh();
         break;
       case 'ghost_hands':
+      case 'underground_crystal':
         this.audio.playGhostHands();
         break;
       case 'fog_attack':
@@ -154,6 +173,13 @@ export class Game {
       default:
         break;
     }
+  }
+
+  _clearTouchState() {
+    this.activeTouchId = null;
+    this.touchStartX = null;
+    this.touchStartY = null;
+    this.swipeHandled = false;
   }
 
   /**
@@ -203,6 +229,7 @@ export class Game {
     this.combo = 0;
     this.hitCooldownTimer = 1.1;
     this.hitFlash = 1.0;
+    this.player.triggerStumble();
     this.audio.playStumble();
     this.ghost.registerMistake(severity);
   }
@@ -540,7 +567,8 @@ export class Game {
       this.distance,
       playerBox,
       isInvulnerable,
-      this.currentBiomeId
+      this.currentBiomeId,
+      this.player.laneIndex
     );
 
     this.pickups.update(
@@ -617,6 +645,7 @@ export class Game {
       eventAlert: this.eventAlert,
       hitFlash: this.hitFlash,
       biomeName: this.currentBiomeName,
+      activeRoute: this.obstacles.activeRoute,
       graphicsLevel: this.hauntedScene.graphicsLevel,
     });
 
@@ -634,6 +663,7 @@ export class Game {
       this.rafId = null;
     }
     window.removeEventListener('resize', this._onResize);
+    window.removeEventListener('blur', this._onBlur);
     window.removeEventListener('keydown', this._onKeyDown);
     this.canvas.removeEventListener('touchstart', this._onTouchStart);
     this.canvas.removeEventListener('touchmove', this._onTouchMove);

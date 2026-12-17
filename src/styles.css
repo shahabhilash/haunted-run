@@ -431,6 +431,12 @@ body {
   color: #ffbd70;
 }
 
+.route-pill {
+  border: 1px solid rgba(175, 200, 255, 0.45);
+  background: rgba(16, 24, 42, 0.82);
+  color: #d6e4ff;
+}
+
 .distance-pill {
   padding: 0.5rem 0.8rem;
   border-radius: 8px;

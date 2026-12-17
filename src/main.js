@@ -23,6 +23,8 @@ const hudScore = document.getElementById('hud-score');
 const hudCombo = document.getElementById('hud-combo');
 const hudCoins = document.getElementById('hud-coins');
 const biomeBadge = document.getElementById('biome-badge');
+const routePill = document.getElementById('route-pill');
+const routeName = document.getElementById('route-name');
 const shieldPill = document.getElementById('shield-pill');
 const shieldTime = document.getElementById('shield-time');
 const boostPill = document.getElementById('boost-pill');
@@ -94,6 +96,7 @@ function updateHud({
   boostTimer,
   eventAlert,
   biomeName,
+  activeRoute,
 }) {
   const pct = Math.round(pressure * 100);
   dreadFill.style.width = `${pct}%`;
@@ -106,6 +109,11 @@ function updateHud({
 
   if (biomeName) {
     biomeBadge.textContent = `Ch ${chapter} \u2022 ${biomeName}`;
+  }
+
+  routePill.classList.toggle('active', Boolean(activeRoute));
+  if (activeRoute) {
+    routeName.textContent = activeRoute.toUpperCase();
   }
 
   shieldPill.classList.toggle('active', shieldTimer > 0);
