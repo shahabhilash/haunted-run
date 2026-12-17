@@ -470,6 +470,7 @@ export class Game {
 
   startRun() {
     this.audio.unlock();
+    if (typeof this.audio.setMode === 'function') this.audio.setMode('run');
     this.audio.setPaused(false);
     if (document.activeElement && typeof document.activeElement.blur === 'function') {
       document.activeElement.blur();
@@ -556,6 +557,7 @@ export class Game {
 
   returnToMenu() {
     this.state = 'menu';
+    if (typeof this.audio.setMode === 'function') this.audio.setMode('run');
     this.audio.setPaused(false);
     this._resetRunStats();
     this.player.reset();
@@ -681,7 +683,13 @@ export class Game {
   }
 
   _handleTouchStart(event) {
-    if (this.state !== 'playing' || event.changedTouches.length === 0) return;
+    if (
+      this.externalSuspended ||
+      this.state !== 'playing' ||
+      event.changedTouches.length === 0
+    ) {
+      return;
+    }
     this.audio.unlock();
     const touch = event.changedTouches[0];
     this.activeTouchId = touch.identifier;
@@ -729,7 +737,13 @@ export class Game {
   }
 
   _handleTouchMove(event) {
-    if (this.state !== 'playing' || this.activeTouchId === null) return;
+    if (
+      this.externalSuspended ||
+      this.state !== 'playing' ||
+      this.activeTouchId === null
+    ) {
+      return;
+    }
     event.preventDefault();
 
     if (this.swipeHandled) return;
@@ -744,7 +758,7 @@ export class Game {
   }
 
   _handleTouchEnd(event) {
-    if (this.activeTouchId === null) return;
+    if (this.externalSuspended || this.activeTouchId === null) return;
     const touch = this._findActiveTouch(event.changedTouches);
     if (!touch) return;
 

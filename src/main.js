@@ -344,6 +344,7 @@ function bootstrap() {
 
   startBtn.addEventListener('click', () => {
     if (activeMainMode === 'duel') {
+      game.returnToMenu();
       game.setExternalModeActive(true);
       duel.startMatch(duelBossSelect.value);
     } else {

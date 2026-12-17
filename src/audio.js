@@ -84,6 +84,7 @@ export class SoundEffects {
     this.sfxVolume = 0.88;
     this.currentBiomeId = 'cursed_temple';
     this.currentGameState = 'menu';
+    this.mode = 'run'; // 'run' | 'duel'
 
     // Procedural rhythm, tension, and environmental timers
     this.simTime = 0;
@@ -303,6 +304,15 @@ export class SoundEffects {
     } else if (this.currentGameState === 'caught') {
       this.menuPadGain.gain.setTargetAtTime(0.035, now, 0.25);
       if (this.tensionGain) this.tensionGain.gain.setTargetAtTime(0, now, 0.15);
+    }
+  }
+
+  setMode(mode = 'run') {
+    this.mode = mode === 'duel' ? 'duel' : 'run';
+    this.musicStepTimer = 0;
+    this.chaseBeatStep = 0;
+    if (this.mode === 'duel') {
+      this.setBiome('cursed_temple');
     }
   }
 
@@ -604,10 +614,23 @@ export class SoundEffects {
       }
     }
 
-    // 5. Quiet-moment vs high-tension environmental & supernatural one-shots
-    this._updateAmbientOneShots(dt, pressure);
+    // 5. Quiet-moment vs high-tension environmental & supernatural one-shots (Runner only)
+    if (this.mode !== 'duel') {
+      this._updateAmbientOneShots(dt, pressure);
+    }
 
-    // 6. Dynamic 6-layer Music Sequencer (run -> tension -> chase -> boss)
+    // 6. Dynamic Music Sequencer (Duel Arena Combat vs Endless Runner Tension)
+    if (this.mode === 'duel') {
+      const duelStepDur = chaseActive ? 0.22 : 0.28;
+      this.musicStepTimer -= dt;
+      if (this.musicStepTimer <= 0) {
+        this.musicStepTimer = duelStepDur;
+        this._playDuelCombatPulse(this.chaseBeatStep, chaseActive ? 0.95 : pressure);
+        this.chaseBeatStep = (this.chaseBeatStep + 1) % 8;
+      }
+      return;
+    }
+
     const stepDur = chaseActive
       ? 0.18
       : bossActive
@@ -796,6 +819,43 @@ export class SoundEffects {
   }
 
   /* ==================== DYNAMIC MUSIC LAYERS ==================== */
+
+  _playDuelCombatPulse(step, intensity = 0.5) {
+    if (!this._ready() || !this._canPlay('music_pulse', 0.11, 1)) return;
+    const now = this.ctx.currentTime;
+    // Heavy temple taiko / ritual war drum + deep bowed D-minor drone hits
+    if (step === 0 || step === 3 || step === 4 || step === 6) {
+      const drum = this.ctx.createOscillator();
+      const dGain = this.ctx.createGain();
+      drum.type = 'sine';
+      drum.frequency.setValueAtTime(step === 0 ? 92 : 76, now);
+      drum.frequency.exponentialRampToValueAtTime(30, now + 0.18);
+      dGain.gain.setValueAtTime(0.09 + intensity * 0.05, now);
+      dGain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+      drum.connect(dGain);
+      this._connectSpatial(dGain, { bus: 'music', echo: 0.25 });
+      drum.start(now);
+      drum.stop(now + 0.21);
+    }
+
+    const duelNotes = [65.41, 0, 69.3, 65.41, 0, 77.78, 73.42, 0];
+    const note = duelNotes[step % duelNotes.length];
+    if (note) {
+      const osc = this.ctx.createOscillator();
+      const filter = this.ctx.createBiquadFilter();
+      const gain = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(note, now);
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(240 + intensity * 220, now);
+      gain.gain.setValueAtTime(0.04 + intensity * 0.035, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      osc.connect(filter).connect(gain);
+      this._connectSpatial(gain, { bus: 'music' });
+      osc.start(now);
+      osc.stop(now + 0.25);
+    }
+  }
 
   _playNormalRunPulse(step) {
     if (!this._canPlay('music_pulse', 0.12, 1)) return;

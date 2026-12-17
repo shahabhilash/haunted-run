@@ -64,6 +64,7 @@ export class DuelEngine {
     this._tick = this._loop.bind(this);
     this._onKeyDown = this._handleKeyDown.bind(this);
     this._onKeyUp = this._handleKeyUp.bind(this);
+    this._onBlur = this._handleBlur.bind(this);
     this._onMouseDown = this._handleMouseDown.bind(this);
     this._onContextMenu = (e) => {
       if (this.active && this.state === 'fighting') e.preventDefault();
@@ -110,6 +111,7 @@ export class DuelEngine {
   _attachListeners() {
     window.addEventListener('keydown', this._onKeyDown);
     window.addEventListener('keyup', this._onKeyUp);
+    window.addEventListener('blur', this._onBlur);
     window.addEventListener('mousedown', this._onMouseDown);
     window.addEventListener('contextmenu', this._onContextMenu);
   }
@@ -117,8 +119,16 @@ export class DuelEngine {
   _detachListeners() {
     window.removeEventListener('keydown', this._onKeyDown);
     window.removeEventListener('keyup', this._onKeyUp);
+    window.removeEventListener('blur', this._onBlur);
     window.removeEventListener('mousedown', this._onMouseDown);
     window.removeEventListener('contextmenu', this._onContextMenu);
+  }
+
+  _handleBlur() {
+    this.keys.clear();
+    this.virtualMove.x = 0;
+    this.virtualMove.z = 0;
+    this.fighter.setBlock(false);
   }
 
   startMatch(bossId = this.selectedBossId) {
@@ -139,6 +149,7 @@ export class DuelEngine {
 
     this._attachListeners();
     this.audio.unlock();
+    if (typeof this.audio.setMode === 'function') this.audio.setMode('duel');
     this.audio.setPaused(false);
     this.resize(window.innerWidth, window.innerHeight);
 
@@ -168,8 +179,23 @@ export class DuelEngine {
   stopMatch() {
     this.active = false;
     this.state = 'idle';
+    this.round = 1;
+    this.playerWins = 0;
+    this.enemyWins = 0;
+    this.roundTimer = 45;
+    this.slowMoTimer = 0;
+    this.timeScale = 1.0;
+    this.hitStopTimer = 0;
+    this.shakeIntensity = 0;
     this.keys.clear();
     this.virtualMove = { x: 0, z: 0 };
+    while (this.hitSparks.length > 0) {
+      const fx = this.hitSparks.pop();
+      this.arena.scene.remove(fx.grp);
+      this.sparkPool.push(fx);
+    }
+    this.fighter.reset(0, 3.2);
+    if (typeof this.audio.setMode === 'function') this.audio.setMode('run');
     this._detachListeners();
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);
@@ -264,8 +290,17 @@ export class DuelEngine {
     const code = e.code;
 
     if (code === 'Escape' || code === 'KeyP') {
-      if (this.state === 'fighting') this.pauseMatch();
+      if (this.state === 'fighting' || this.state === 'round_intro') this.pauseMatch();
       else if (this.state === 'paused') this.resumeMatch();
+      return;
+    }
+
+    if (
+      (this.state === 'victory' || this.state === 'defeat') &&
+      (code === 'Enter' || code === 'Space')
+    ) {
+      e.preventDefault();
+      this.startMatch(this.selectedBossId);
       return;
     }
 
