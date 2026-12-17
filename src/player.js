@@ -218,14 +218,18 @@ export class Player {
     if (this.laneIndex > 0) {
       this.laneIndex -= 1;
       this.targetX = CONFIG.LANES[this.laneIndex];
+      return true;
     }
+    return false;
   }
 
   moveRight() {
     if (this.laneIndex < CONFIG.LANES.length - 1) {
       this.laneIndex += 1;
       this.targetX = CONFIG.LANES[this.laneIndex];
+      return true;
     }
+    return false;
   }
 
   jump() {

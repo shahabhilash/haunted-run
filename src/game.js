@@ -1,15 +1,20 @@
 import { CONFIG } from './config.js';
 import { HauntedScene } from './scene.js';
 import { Player } from './player.js';
+import { Ghost } from './ghost.js';
 
 export class Game {
   /**
    * @param {HTMLCanvasElement} canvas
-   * @param {{ onStateChange?: (state: string) => void }} [callbacks]
+   * @param {{
+   *   onStateChange?: (state: string) => void,
+   *   onHudUpdate?: (hud: { pressure: number, terrorIntensity: number, aiState: string, aggression: number }) => void
+   * }} [callbacks]
    */
   constructor(canvas, callbacks = {}) {
     this.canvas = canvas;
     this.onStateChange = callbacks.onStateChange || (() => {});
+    this.onHudUpdate = callbacks.onHudUpdate || (() => {});
 
     // Purely in-memory state (never persisted)
     this.state = 'loading';
@@ -22,7 +27,9 @@ export class Game {
 
     this.hauntedScene = new HauntedScene(canvas);
     this.player = new Player();
+    this.ghost = new Ghost();
     this.hauntedScene.scene.add(this.player.group);
+    this.hauntedScene.scene.add(this.ghost.group);
 
     this._onResize = this._handleResize.bind(this);
     this._onKeyDown = this._handleKeyDown.bind(this);
@@ -60,6 +67,7 @@ export class Game {
   setMenuReady() {
     this.state = 'menu';
     this.player.reset();
+    this.ghost.reset();
     this.onStateChange(this.state);
   }
 
@@ -68,6 +76,7 @@ export class Game {
       document.activeElement.blur();
     }
     this.player.reset();
+    this.ghost.reset();
     this.hauntedScene.reset();
     this.state = 'playing';
     this.onStateChange(this.state);
@@ -76,6 +85,7 @@ export class Game {
   returnToMenu() {
     this.state = 'menu';
     this.player.reset();
+    this.ghost.reset();
     this.hauntedScene.reset();
     this.onStateChange(this.state);
   }
@@ -102,19 +112,35 @@ export class Game {
       if (event.repeat) return;
 
       if (code === 'ArrowLeft' || code === 'KeyA') {
-        this.player.moveLeft();
+        this._handleLaneMove(-1);
       } else if (code === 'ArrowRight' || code === 'KeyD') {
-        this.player.moveRight();
+        this._handleLaneMove(1);
       } else if (code === 'Space' || code === 'ArrowUp' || code === 'KeyW') {
         this.player.jump();
+        this.ghost.registerCleanDodge(0.02);
       } else if (code === 'ArrowDown' || code === 'KeyS') {
         this.player.slide();
+        this.ghost.registerCleanDodge(0.02);
       } else if (code === 'Escape') {
         this.returnToMenu();
       }
-    } else if (this.state === 'menu' && (event.code === 'Enter' || event.code === 'Space')) {
+    } else if (
+      (this.state === 'menu' || this.state === 'caught') &&
+      (event.code === 'Enter' || event.code === 'Space')
+    ) {
       event.preventDefault();
       this.startRun();
+    }
+  }
+
+  _handleLaneMove(direction) {
+    const moved =
+      direction < 0 ? this.player.moveLeft() : this.player.moveRight();
+    if (moved) {
+      this.ghost.registerCleanDodge(0.025);
+    } else {
+      // Hitting outer road curb counts as a minor stumble mistake
+      this.ghost.registerMistake(CONFIG.GHOST.MISTAKE_CURB_BUMP);
     }
   }
 
@@ -144,14 +170,16 @@ export class Game {
 
     if (Math.abs(dx) >= Math.abs(dy)) {
       if (dx < 0) {
-        this.player.moveLeft();
+        this._handleLaneMove(-1);
       } else {
-        this.player.moveRight();
+        this._handleLaneMove(1);
       }
     } else if (dy < 0) {
       this.player.jump();
+      this.ghost.registerCleanDodge(0.02);
     } else {
       this.player.slide();
+      this.ghost.registerCleanDodge(0.02);
     }
 
     return true;
@@ -194,16 +222,31 @@ export class Game {
     this.lastTime = now;
 
     const isPlaying = this.state === 'playing';
-    const speed = isPlaying ? CONFIG.RUN_SPEED : 0;
+    const isCatchSequence = isPlaying && this.ghost.aiState === 'caught';
+    const speed = isPlaying && !isCatchSequence ? CONFIG.RUN_SPEED : 0;
 
-    this.player.update(dt, isPlaying);
+    this.player.update(dt, isPlaying && !isCatchSequence);
+    this.ghost.update(dt, isPlaying, this.player.group.position);
     this.hauntedScene.update(
       dt,
       speed,
       isPlaying,
-      this.player.group.position
+      this.player.group.position,
+      this.ghost.shakeIntensity
     );
     this.hauntedScene.render();
+
+    this.onHudUpdate({
+      pressure: this.ghost.pressure,
+      terrorIntensity: this.ghost.terrorIntensity,
+      aiState: this.ghost.aiState,
+      aggression: this.ghost.aggression,
+    });
+
+    if (isCatchSequence && this.ghost.stateTimer <= 0) {
+      this.state = 'caught';
+      this.onStateChange(this.state);
+    }
 
     this.rafId = requestAnimationFrame(this._tick);
   }
@@ -220,6 +263,7 @@ export class Game {
     this.canvas.removeEventListener('touchend', this._onTouchEnd);
     this.canvas.removeEventListener('touchcancel', this._onTouchEnd);
     this.player.dispose();
+    this.ghost.dispose();
     this.hauntedScene.dispose();
   }
 }

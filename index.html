@@ -42,12 +42,41 @@
         </div>
       </section>
 
+      <!-- Atmospheric Terror Edge Vignette -->
+      <div id="terror-vignette" aria-hidden="true"></div>
+
       <!-- Minimal HUD -->
       <div id="hud" class="overlay" aria-hidden="true">
         <div class="hud-top-bar">
+          <div class="dread-meter" aria-label="Chase Pressure">
+            <div class="dread-label-row">
+              <span class="dread-title">Entity Proximity</span>
+              <span id="dread-status">Stalking</span>
+            </div>
+            <div class="dread-track">
+              <div id="dread-fill"></div>
+            </div>
+          </div>
           <button id="menu-btn" class="btn-hud" type="button">Menu</button>
         </div>
       </div>
+
+      <!-- Caught Overlay -->
+      <section id="caught-screen" class="overlay" aria-hidden="true">
+        <div class="menu-panel caught-panel">
+          <p class="menu-eyebrow">The Entity Caught You</p>
+          <h2 class="game-title">Consumed by Fog</h2>
+          <p class="menu-subtitle">
+            Every stumble draws it closer. Keep your footing and outrun the dark.
+          </p>
+          <button id="retry-btn" class="btn-primary" type="button">
+            Run Again
+          </button>
+          <button id="caught-menu-btn" class="btn-secondary" type="button">
+            Main Menu
+          </button>
+        </div>
+      </section>
 
       <!-- WebGL Error Screen -->
       <div id="error-screen" class="overlay" aria-hidden="true">

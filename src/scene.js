@@ -190,8 +190,9 @@ export class HauntedScene {
    * @param {number} speed
    * @param {boolean} isPlaying
    * @param {THREE.Vector3} playerPosition
+   * @param {number} [shakeIntensity]
    */
-  update(dt, speed, isPlaying, playerPosition) {
+  update(dt, speed, isPlaying, playerPosition, shakeIntensity = 0) {
     this.elapsed += dt;
 
     this.environment.update(dt, speed, isPlaying);
@@ -240,6 +241,14 @@ export class HauntedScene {
     const alpha = 1 - Math.exp(-followRate * dt);
     this.camera.position.lerp(this._desiredCamPos, alpha);
     this.cameraTarget.lerp(this._desiredLookAt, alpha);
+
+    // Subtle camera micro-tremor during ghost lunges or curb stumbles
+    if (isPlaying && shakeIntensity > 0.005) {
+      const mag = shakeIntensity * 0.12;
+      this.camera.position.x += Math.sin(this.elapsed * 53) * mag;
+      this.camera.position.y += Math.cos(this.elapsed * 61) * mag * 0.7;
+    }
+
     this.camera.lookAt(this.cameraTarget);
   }
 

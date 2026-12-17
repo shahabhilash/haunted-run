@@ -7,8 +7,14 @@ const loadingFill = document.getElementById('loading-progress-fill');
 const loadingStatus = document.getElementById('loading-status');
 const mainMenu = document.getElementById('main-menu');
 const hud = document.getElementById('hud');
+const caughtScreen = document.getElementById('caught-screen');
+const terrorVignette = document.getElementById('terror-vignette');
+const dreadFill = document.getElementById('dread-fill');
+const dreadStatus = document.getElementById('dread-status');
 const startBtn = document.getElementById('start-btn');
 const menuBtn = document.getElementById('menu-btn');
+const retryBtn = document.getElementById('retry-btn');
+const caughtMenuBtn = document.getElementById('caught-menu-btn');
 const errorScreen = document.getElementById('error-screen');
 
 function updateUIForState(state) {
@@ -17,6 +23,33 @@ function updateUIForState(state) {
 
   hud.classList.toggle('visible', state === 'playing');
   hud.setAttribute('aria-hidden', state !== 'playing' ? 'true' : 'false');
+
+  caughtScreen.classList.toggle('visible', state === 'caught');
+  caughtScreen.setAttribute('aria-hidden', state !== 'caught' ? 'true' : 'false');
+
+  if (state !== 'playing') {
+    terrorVignette.style.opacity = '0';
+  }
+}
+
+function updateHud({ pressure, terrorIntensity, aiState }) {
+  const pct = Math.round(pressure * 100);
+  dreadFill.style.width = `${pct}%`;
+  terrorVignette.style.opacity = terrorIntensity.toFixed(3);
+
+  if (aiState === 'hidden' || aiState === 'vanishing') {
+    dreadStatus.textContent = 'Vanished...';
+  } else if (aiState === 'lunging' || aiState === 'caught') {
+    dreadStatus.textContent = 'BEHIND YOU!';
+  } else if (aiState === 'reappearing') {
+    dreadStatus.textContent = 'Manifesting!';
+  } else if (pressure >= 0.72) {
+    dreadStatus.textContent = 'Closing In';
+  } else if (pressure >= 0.42) {
+    dreadStatus.textContent = 'Hunting';
+  } else {
+    dreadStatus.textContent = 'Stalking';
+  }
 }
 
 function setLoadingProgress(percent, message) {
@@ -31,6 +64,7 @@ function bootstrap() {
     setLoadingProgress(25, 'Summoning the moonlit mist...');
     game = new Game(canvas, {
       onStateChange: updateUIForState,
+      onHudUpdate: updateHud,
     });
 
     setLoadingProgress(65, 'Carving the three haunted lanes...');
@@ -50,6 +84,14 @@ function bootstrap() {
   });
 
   menuBtn.addEventListener('click', () => {
+    game.returnToMenu();
+  });
+
+  retryBtn.addEventListener('click', () => {
+    game.startRun();
+  });
+
+  caughtMenuBtn.addEventListener('click', () => {
     game.returnToMenu();
   });
 

@@ -33,6 +33,21 @@ export const CONFIG = {
   // Touch gesture threshold (pixels) for zero-lag swipe detection
   SWIPE_THRESHOLD_PX: 24,
 
+  // Supernatural Ghost Antagonist & Chase-Pressure System
+  GHOST: {
+    MIN_CHASE_Z: 1.15,
+    MAX_CHASE_Z: 4.4,
+    LUNGE_Z: 0.88,
+    REAPPEAR_START_Z: -4.2,
+    AGGRESSION_RAMP_SECONDS: 90,
+    BASE_PRESSURE: 0.18,
+    MISTAKE_CURB_BUMP: 0.22,
+    CLEAN_DECAY_RATE: 0.045,
+    PASSIVE_CREEP_BASE: 0.015,
+    PASSIVE_CREEP_MAX: 0.055,
+    LATERAL_OFFSET: 1.05,
+  },
+
   // Camera framing
   CAMERA: {
     FOV: 58,
