@@ -520,16 +520,20 @@ export class HauntedScene {
       }
     }
 
-    // Smooth third-person follow camera (tracks horizontal & vertical player movement)
+    // Smooth third-person follow camera: full human body visible + jump/combat responsiveness
     if (isPlaying) {
+      const combatShiftZ = fx.combatActive ? -0.55 : 0;
+      const combatShiftX = fx.combatActive ? 0.16 : 0;
+      const jumpLift = Math.max(0, playerPosition.y);
+
       this._desiredCamPos.set(
-        playerPosition.x * 0.65 + CONFIG.CAMERA.PLAY_POS.x,
-        playerPosition.y * 0.55 + CONFIG.CAMERA.PLAY_POS.y,
-        CONFIG.CAMERA.PLAY_POS.z
+        playerPosition.x * 0.68 + CONFIG.CAMERA.PLAY_POS.x + combatShiftX,
+        jumpLift * 0.48 + CONFIG.CAMERA.PLAY_POS.y - (fx.combatActive ? 0.18 : 0),
+        CONFIG.CAMERA.PLAY_POS.z + combatShiftZ
       );
       this._desiredLookAt.set(
-        playerPosition.x * 0.45 + CONFIG.CAMERA.PLAY_LOOK_AT.x,
-        playerPosition.y * 0.45 + CONFIG.CAMERA.PLAY_LOOK_AT.y,
+        playerPosition.x * 0.48 + CONFIG.CAMERA.PLAY_LOOK_AT.x,
+        jumpLift * 0.35 + CONFIG.CAMERA.PLAY_LOOK_AT.y,
         CONFIG.CAMERA.PLAY_LOOK_AT.z
       );
     } else {
@@ -545,26 +549,28 @@ export class HauntedScene {
       );
     }
 
-    const followRate = isPlaying ? 8.5 : CONFIG.CAMERA.TRANSITION_SPEED;
+    const followRate = isPlaying ? 7.8 : CONFIG.CAMERA.TRANSITION_SPEED;
     const alpha = 1 - Math.exp(-followRate * dt);
     this.camera.position.lerp(this._desiredCamPos, alpha);
     this.cameraTarget.lerp(this._desiredLookAt, alpha);
 
-    // Subtle camera micro-tremor during ghost lunges or curb stumbles
+    // Subtle camera micro-tremor during ghost lunges, combat strikes, or stumbles
     if (isPlaying && shakeIntensity > 0.005) {
       const mag = shakeIntensity * 0.075;
       this.camera.position.x += Math.sin(this.elapsed * 53) * mag;
       this.camera.position.y += Math.cos(this.elapsed * 61) * mag * 0.7;
     }
 
-    // Consistent third-person FOV dynamics (gentle boost feedback only)
+    // Consistent third-person FOV dynamics during boost / combat / catch
     if (this.graphicsPreset.cameraFovEffects) {
       const targetFov = !isPlaying
         ? CONFIG.CAMERA.FOV
         : fx.isCatchSequence
-        ? 57
+        ? 56.5
         : fx.boostActive
         ? 63
+        : fx.combatActive
+        ? 58.5
         : CONFIG.CAMERA.FOV;
       if (Math.abs(this.camera.fov - targetFov) > 0.05) {
         this.camera.fov = THREE.MathUtils.lerp(

@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { HauntedScene } from './scene.js';
 import { Player } from './player.js';
@@ -275,6 +276,8 @@ export class Game {
       CONFIG.GAME_MODES[this.gameMode] || CONFIG.GAME_MODES.standard;
     this.runElapsedTime = 0;
     this.lateChaseTriggered = false;
+    this.meleeNextKick = false;
+    this.meleeCooldownTimer = 0;
     this.currentSpeed = CONFIG.RUN_SPEED * modeCfg.speedScale;
     this.distance = 0;
     this.score = 0;
@@ -336,6 +339,55 @@ export class Game {
     return true;
   }
 
+  /**
+   * Executes a close-range punch or kick without breaking forward momentum.
+   */
+  meleeStrike() {
+    if (
+      this.state !== 'playing' ||
+      this.ghost.aiState === 'caught' ||
+      this.meleeCooldownTimer > 0
+    ) {
+      return false;
+    }
+    this.audio.unlock();
+    this.meleeCooldownTimer = 0.35;
+    if (this.meleeNextKick) {
+      this.player.triggerKick();
+    } else {
+      this.player.triggerPunch();
+    }
+    this.meleeNextKick = !this.meleeNextKick;
+
+    if (this.enemies && typeof this.enemies.checkProjectileHit === 'function') {
+      if (!this._meleeBox) {
+        this._meleeBox = new THREE.Box3();
+        this._meleeMin = new THREE.Vector3();
+        this._meleeMax = new THREE.Vector3();
+      }
+      const px = this.player.group.position.x;
+      const py = this.player.group.position.y;
+      this._meleeMin.set(px - 0.75, py, -3.4);
+      this._meleeMax.set(px + 0.75, py + 2.1, 0.5);
+      this._meleeBox.set(this._meleeMin, this._meleeMax);
+      const hit = this.enemies.checkProjectileHit(this._meleeBox);
+      if (hit) {
+        this.projectiles.spawnImpact(hit.hitX, hit.hitY, hit.hitZ);
+        if (hit.defeated) {
+          this.defeatedGhosts += 1;
+          this.combo += 1;
+          this.score += CONFIG.COMBAT.KILL_BONUS_BASE * this.getMultiplier();
+          this.banishFlash = 1.0;
+          this.audio.playGhostDefeat(hit.isBoss, hit.hitX / 3.5);
+          this.ghost.registerCleanDodge(CONFIG.COMBAT.BANISH_PRESSURE_RELIEF);
+        } else {
+          this.audio.playEnemyHit(hit.hitX / 3.5);
+        }
+      }
+    }
+    return true;
+  }
+
   getMultiplier() {
     const comboMult = Math.min(
       CONFIG.PROGRESSION.MAX_COMBO_MULTIPLIER,
@@ -386,9 +438,16 @@ export class Game {
     this.player.triggerStumble();
     this.audio.playStumble();
 
-    if (severity >= CONFIG.PROGRESSION.LETHAL_SEVERITY) {
+    if (
+      severity >= CONFIG.PROGRESSION.LETHAL_SEVERITY &&
+      !(this.player && this.player.blockTimer > 0)
+    ) {
       // Single serious collision ends the run via immediate ghost capture
       this.ghost.registerMistake(1.0);
+    } else if (this.player && this.player.blockTimer > 0) {
+      // Active block cushions impact from instant capture into a heavy stumble
+      this.player.blockTimer = 0;
+      this.ghost.registerMistake(severity * 0.6);
     } else {
       this.ghost.registerMistake(severity);
     }
@@ -567,6 +626,11 @@ export class Game {
       } else if (code === 'KeyE' || code === 'KeyF') {
         event.preventDefault();
         this.shoot();
+      } else if (code === 'KeyQ') {
+        event.preventDefault();
+        this.meleeStrike();
+      } else if (code === 'KeyC' || code === 'ShiftLeft') {
+        this.player.triggerBlock(0.55);
       } else if (code === 'Escape' || code === 'KeyP') {
         this.pauseRun();
       }
@@ -691,6 +755,7 @@ export class Game {
 
     if (isCatchSequence && !this.caughtAudioPlayed) {
       this.caughtAudioPlayed = true;
+      this.player.triggerFall();
       this.audio.playGameOver();
     }
 
@@ -737,6 +802,9 @@ export class Game {
     }
     if (this.fireCooldownTimer > 0) {
       this.fireCooldownTimer = Math.max(0, this.fireCooldownTimer - dt);
+    }
+    if (this.meleeCooldownTimer > 0) {
+      this.meleeCooldownTimer = Math.max(0, this.meleeCooldownTimer - dt);
     }
     if (this.banishFlash > 0) {
       this.banishFlash = Math.max(0, this.banishFlash - dt * 2.6);
@@ -806,7 +874,7 @@ export class Game {
       hasShield: this.shieldTimer > 0,
       hasBoost: this.boostTimer > 0,
     });
-    this.player.update(dt, isPlaying && !isCatchSequence);
+    this.player.update(dt, isPlaying && !isCatchSequence, activeSpeed);
     const currentSurface = this._getCurrentSurface();
     if (this.player.justLanded && isPlaying && !isCatchSequence) {
       this.audio.playLand(
@@ -925,6 +993,8 @@ export class Game {
       {
         chaseFactor,
         boostActive: this.boostTimer > 0,
+        combatActive:
+          this.player.combatStanceTimer > 0 || this.enemies.activeEnemies.length > 0,
         isCatchSequence,
       }
     );
