@@ -239,9 +239,9 @@ export class ObstacleManager {
   }
 
   /**
-   * ScenarioManager: chooses a fair, solvable event based on distance, speed, and difficulty.
+   * ScenarioManager: chooses a fair, solvable event based on distance, speed, difficulty, and active biome.
    */
-  _selectNextEventType(distance, difficulty) {
+  _selectNextEventType(distance, difficulty, biomeId = null) {
     let pool;
     if (distance < 75) {
       pool = [
@@ -267,6 +267,17 @@ export class ObstacleManager {
       pool = OBSTACLE_TYPES;
     }
 
+    // Bias toward the current environment's signature obstacles once past opening stretch
+    const biome = biomeId
+      ? CONFIG.BIOMES.find((b) => b.id === biomeId)
+      : null;
+    if (biome && distance >= 65 && Math.random() < 0.7) {
+      const biomePool = biome.obstacles.filter((t) => pool.includes(t));
+      if (biomePool.length > 0) {
+        pool = biomePool;
+      }
+    }
+
     // Avoid repeating the exact same posture back-to-back too frequently
     const candidates = pool.filter((type) => {
       if (this.lastPosture === 'jump' && (type === 'broken_bridge' || type === 'ghost_hands')) {
@@ -279,7 +290,6 @@ export class ObstacleManager {
     });
 
     const chosenList = candidates.length > 0 ? candidates : pool;
-    // Slight weighting toward more dramatic events at higher difficulty
     if (difficulty > 0.5 && Math.random() < 0.25 && chosenList.includes('collapsing_tunnel')) {
       return 'collapsing_tunnel';
     }
@@ -741,8 +751,9 @@ export class ObstacleManager {
    * @param {number} totalDistance
    * @param {THREE.Box3} playerBox
    * @param {boolean} isInvulnerable
+   * @param {string | null} [biomeId]
    */
-  update(dt, speed, isPlaying, totalDistance, playerBox, isInvulnerable) {
+  update(dt, speed, isPlaying, totalDistance, playerBox, isInvulnerable, biomeId = null) {
     this.elapsed += dt;
     if (!isPlaying || speed <= 0) return;
 
@@ -751,7 +762,7 @@ export class ObstacleManager {
     // ScenarioManager spawning with guaranteed fair reaction gap
     this.distanceSinceLastSpawn += speed * dt;
     if (this.distanceSinceLastSpawn >= this.nextSpawnDistance) {
-      const nextType = this._selectNextEventType(totalDistance, difficulty);
+      const nextType = this._selectNextEventType(totalDistance, difficulty, biomeId);
       this._spawnEvent(nextType, difficulty, speed);
       this.distanceSinceLastSpawn = 0;
 

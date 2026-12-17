@@ -53,6 +53,15 @@ export class HauntedScene {
     this.disposables = [];
     this.elapsed = 0;
 
+    // Reusable target colors for smooth biome atmosphere transitions
+    this._targetBg = new THREE.Color();
+    this._targetFog = new THREE.Color();
+    this._targetHemiSky = new THREE.Color();
+    this._targetHemiGround = new THREE.Color();
+    this._targetMoon = new THREE.Color();
+    this._targetRim = new THREE.Color();
+    this._skyBlend = 1;
+
     this._setupLighting();
     this._setupSkyBackdrop();
     this.environment = new ProceduralEnvironment(this.scene);
@@ -65,12 +74,12 @@ export class HauntedScene {
   }
 
   _setupLighting() {
-    const hemiLight = new THREE.HemisphereLight(
+    this.hemiLight = new THREE.HemisphereLight(
       CONFIG.COLORS.HEMI_SKY,
       CONFIG.COLORS.HEMI_GROUND,
       0.85
     );
-    this.scene.add(hemiLight);
+    this.scene.add(this.hemiLight);
 
     // Cinematic moonlight casting long shadows across the temple road
     this.moonLight = new THREE.DirectionalLight(CONFIG.COLORS.MOONLIGHT, 1.5);
@@ -89,28 +98,30 @@ export class HauntedScene {
     this.moonLight.shadow.bias = -0.0005;
     this.scene.add(this.moonLight);
 
-    const rimLight = new THREE.DirectionalLight(CONFIG.COLORS.RIM_LIGHT, 0.48);
-    rimLight.position.set(12, 9, -28);
-    this.scene.add(rimLight);
+    this.rimLight = new THREE.DirectionalLight(CONFIG.COLORS.RIM_LIGHT, 0.48);
+    this.rimLight.position.set(12, 9, -28);
+    this.scene.add(this.rimLight);
   }
 
   _setupSkyBackdrop() {
-    // Full moon glowing above the distant temple silhouettes
-    const moonGroup = new THREE.Group();
-    moonGroup.position.set(-18, 28, -95);
+    // Full moon glowing above the distant silhouettes
+    this.moonGroup = new THREE.Group();
+    this.moonGroup.position.set(-18, 28, -95);
 
     const moonGeo = this._track(new THREE.SphereGeometry(5.5, 24, 24));
-    const moonMat = this._track(
+    this.moonMat = this._track(
       new THREE.MeshBasicMaterial({
         color: CONFIG.COLORS.MOON_DISC,
+        transparent: true,
+        opacity: 1,
         fog: false,
       })
     );
-    const moonMesh = new THREE.Mesh(moonGeo, moonMat);
-    moonGroup.add(moonMesh);
+    const moonMesh = new THREE.Mesh(moonGeo, this.moonMat);
+    this.moonGroup.add(moonMesh);
 
     const haloGeo = this._track(new THREE.RingGeometry(5.6, 11.0, 32));
-    const haloMat = this._track(
+    this.haloMat = this._track(
       new THREE.MeshBasicMaterial({
         color: 0x6f8cc4,
         transparent: true,
@@ -119,10 +130,10 @@ export class HauntedScene {
         fog: false,
       })
     );
-    const haloMesh = new THREE.Mesh(haloGeo, haloMat);
-    moonGroup.add(haloMesh);
+    const haloMesh = new THREE.Mesh(haloGeo, this.haloMat);
+    this.moonGroup.add(haloMesh);
 
-    this.scene.add(moonGroup);
+    this.scene.add(this.moonGroup);
 
     // Procedural starfield
     const starCount = 180;
@@ -144,7 +155,7 @@ export class HauntedScene {
       'position',
       new THREE.BufferAttribute(starPositions, 3)
     );
-    const starMat = this._track(
+    this.starMat = this._track(
       new THREE.PointsMaterial({
         color: 0xc9d7f5,
         size: 0.35,
@@ -153,8 +164,8 @@ export class HauntedScene {
         fog: false,
       })
     );
-    const stars = new THREE.Points(starGeo, starMat);
-    this.scene.add(stars);
+    this.stars = new THREE.Points(starGeo, this.starMat);
+    this.scene.add(this.stars);
   }
 
   _setupDustParticles() {
@@ -182,20 +193,85 @@ export class HauntedScene {
 
   reset() {
     this.environment.reset();
+    const startBiome = CONFIG.BIOMES[0];
+    this.scene.background.setHex(startBiome.skyBg);
+    this.scene.fog.color.setHex(startBiome.fogColor);
+    this.scene.fog.density = startBiome.fogDensity;
+    this.hemiLight.color.setHex(startBiome.hemiSky);
+    this.hemiLight.groundColor.setHex(startBiome.hemiGround);
+    this.hemiLight.intensity = startBiome.hemiIntensity;
+    this.moonLight.color.setHex(startBiome.moonColor);
+    this.moonLight.intensity = startBiome.moonIntensity;
+    this.rimLight.color.setHex(startBiome.rimColor);
+    this._skyBlend = startBiome.skyVisible;
+    this.moonMat.opacity = 1;
+    this.haloMat.opacity = 0.16;
+    this.starMat.opacity = 0.65;
+    this.moonGroup.visible = true;
+    this.stars.visible = true;
+  }
+
+  _updateAtmosphere(dt, distanceRun) {
+    const biome = this.environment.getBiomeAtDistance(distanceRun);
+    const blend = 1 - Math.exp(-1.8 * dt);
+
+    this._targetBg.setHex(biome.skyBg);
+    this._targetFog.setHex(biome.fogColor);
+    this._targetHemiSky.setHex(biome.hemiSky);
+    this._targetHemiGround.setHex(biome.hemiGround);
+    this._targetMoon.setHex(biome.moonColor);
+    this._targetRim.setHex(biome.rimColor);
+
+    this.scene.background.lerp(this._targetBg, blend);
+    this.scene.fog.color.lerp(this._targetFog, blend);
+    this.scene.fog.density = THREE.MathUtils.lerp(
+      this.scene.fog.density,
+      biome.fogDensity,
+      blend
+    );
+
+    this.hemiLight.color.lerp(this._targetHemiSky, blend);
+    this.hemiLight.groundColor.lerp(this._targetHemiGround, blend);
+    this.hemiLight.intensity = THREE.MathUtils.lerp(
+      this.hemiLight.intensity,
+      biome.hemiIntensity,
+      blend
+    );
+
+    this.moonLight.color.lerp(this._targetMoon, blend);
+    this.moonLight.intensity = THREE.MathUtils.lerp(
+      this.moonLight.intensity,
+      biome.moonIntensity,
+      blend
+    );
+    this.rimLight.color.lerp(this._targetRim, blend);
+
+    // Fade moon & stars underground in Forbidden Cave
+    this._skyBlend = THREE.MathUtils.lerp(this._skyBlend, biome.skyVisible, blend);
+    this.moonMat.opacity = this._skyBlend;
+    this.haloMat.opacity = 0.16 * this._skyBlend;
+    this.starMat.opacity = 0.65 * this._skyBlend;
+    const showSky = this._skyBlend > 0.02;
+    this.moonGroup.visible = showSky;
+    this.stars.visible = showSky;
   }
 
   /**
-   * Updates scrolling environment, atmospheric particles, and third-person camera.
+   * Updates scrolling environment, biome atmosphere, particles, and third-person camera.
    * @param {number} dt
    * @param {number} speed
    * @param {boolean} isPlaying
    * @param {THREE.Vector3} playerPosition
    * @param {number} [shakeIntensity]
+   * @param {number} [distanceRun]
    */
-  update(dt, speed, isPlaying, playerPosition, shakeIntensity = 0) {
+  update(dt, speed, isPlaying, playerPosition, shakeIntensity = 0, distanceRun = 0) {
     this.elapsed += dt;
 
-    this.environment.update(dt, speed, isPlaying);
+    this.environment.update(dt, speed, isPlaying, distanceRun);
+    if (isPlaying) {
+      this._updateAtmosphere(dt, distanceRun);
+    }
 
     // Drift dust motes through moonlight
     const posAttr = this.dustPoints.geometry.getAttribute('position');

@@ -13,6 +13,7 @@ const terrorVignette = document.getElementById('terror-vignette');
 const dreadFill = document.getElementById('dread-fill');
 const dreadStatus = document.getElementById('dread-status');
 const hudDistance = document.getElementById('hud-distance');
+const biomeBadge = document.getElementById('biome-badge');
 const eventAlertEl = document.getElementById('event-alert');
 const startBtn = document.getElementById('start-btn');
 const menuBtn = document.getElementById('menu-btn');
@@ -36,11 +37,14 @@ function updateUIForState(state) {
   }
 }
 
-function updateHud({ pressure, terrorIntensity, aiState, distance, dodged, eventAlert }) {
+function updateHud({ pressure, terrorIntensity, aiState, distance, dodged, eventAlert, biomeName }) {
   const pct = Math.round(pressure * 100);
   dreadFill.style.width = `${pct}%`;
   terrorVignette.style.opacity = terrorIntensity.toFixed(3);
   hudDistance.textContent = String(Math.floor(distance));
+  if (biomeName) {
+    biomeBadge.textContent = biomeName;
+  }
 
   if (eventAlert) {
     eventAlertEl.textContent = eventAlert;

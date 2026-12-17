@@ -38,6 +38,8 @@ export class Game {
 
     this.currentSpeed = CONFIG.RUN_SPEED;
     this.distance = 0;
+    this.currentBiomeId = CONFIG.BIOMES[0].id;
+    this.currentBiomeName = CONFIG.BIOMES[0].name;
     this.hitCooldownTimer = 0;
     this.hitFlash = 0;
     this.eventAlert = null;
@@ -145,6 +147,8 @@ export class Game {
     }
     this.currentSpeed = CONFIG.RUN_SPEED;
     this.distance = 0;
+    this.currentBiomeId = CONFIG.BIOMES[0].id;
+    this.currentBiomeName = CONFIG.BIOMES[0].name;
     this.hitCooldownTimer = 0;
     this.hitFlash = 0;
     this.eventAlert = null;
@@ -162,6 +166,8 @@ export class Game {
     this.state = 'menu';
     this.currentSpeed = CONFIG.RUN_SPEED;
     this.distance = 0;
+    this.currentBiomeId = CONFIG.BIOMES[0].id;
+    this.currentBiomeName = CONFIG.BIOMES[0].name;
     this.eventAlert = null;
     this.eventAlertTimer = 0;
 
@@ -332,6 +338,16 @@ export class Game {
       }
     }
 
+    const activeBiome = this.hauntedScene.environment.getBiomeAtDistance(
+      this.distance
+    );
+    if (isPlaying && activeBiome.id !== this.currentBiomeId) {
+      this.currentBiomeId = activeBiome.id;
+      this.currentBiomeName = activeBiome.name;
+      this.eventAlert = `Entering ${activeBiome.name}`;
+      this.eventAlertTimer = 2.4;
+    }
+
     const speed = isPlaying && !isCatchSequence ? this.currentSpeed : 0;
 
     this.player.update(dt, isPlaying && !isCatchSequence);
@@ -343,7 +359,8 @@ export class Game {
       isPlaying && !isCatchSequence,
       this.distance,
       playerBox,
-      this.hitCooldownTimer > 0
+      this.hitCooldownTimer > 0,
+      this.currentBiomeId
     );
 
     this.ghost.update(dt, isPlaying, this.player.group.position);
@@ -352,7 +369,8 @@ export class Game {
       speed,
       isPlaying,
       this.player.group.position,
-      this.ghost.shakeIntensity
+      this.ghost.shakeIntensity,
+      this.distance
     );
     this.hauntedScene.render();
 
@@ -365,6 +383,7 @@ export class Game {
       dodged: this.obstacles.dodgedCount,
       eventAlert: this.eventAlert,
       hitFlash: this.hitFlash,
+      biomeName: this.currentBiomeName,
     });
 
     if (isCatchSequence && this.ghost.stateTimer <= 0) {
