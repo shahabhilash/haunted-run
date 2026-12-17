@@ -16,7 +16,7 @@
   --red-dark: #7a141c;
   --red-accent: #b8232e;
   --red-bright: #e03845;
-  --ammo-glow: #7ae5ff;
+  --ammo-glow: #dfc99b;
 }
 
 html,
@@ -348,8 +348,8 @@ body {
   opacity: 0;
   background: radial-gradient(
     circle at 50% 50%,
-    rgba(118, 244, 255, 0) 52%,
-    rgba(88, 232, 255, 0.34) 100%
+    rgba(215, 200, 180, 0) 54%,
+    rgba(195, 175, 145, 0.24) 100%
   );
   transition: opacity 0.1s linear;
 }
@@ -409,7 +409,7 @@ body {
 
 .hud-ammo {
   font-size: 0.86rem;
-  color: #cff6ff;
+  color: #efe3c8;
 }
 
 .ammo-dot {
@@ -517,9 +517,9 @@ body {
   width: 56px;
   height: 56px;
   border-radius: 999px;
-  border: 1.5px solid rgba(122, 229, 255, 0.58);
-  background: rgba(12, 16, 22, 0.72);
-  color: #e6fbff;
+  border: 1.5px solid rgba(223, 201, 155, 0.52);
+  background: rgba(14, 13, 14, 0.78);
+  color: #efe6d4;
   display: inline-flex;
   flex-direction: column;
   align-items: center;

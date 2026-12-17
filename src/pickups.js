@@ -88,14 +88,15 @@ export class PickupManager {
         })
       ),
 
-      ammoCoreGeo: this._track(new THREE.OctahedronGeometry(0.32, 0)),
-      ammoRingGeo: this._track(new THREE.TorusGeometry(0.46, 0.045, 8, 16)),
+      ammoCoreGeo: this._track(new THREE.CylinderGeometry(0.14, 0.14, 0.44, 10)),
+      ammoRingGeo: this._track(new THREE.TorusGeometry(0.36, 0.032, 6, 14)),
       ammoMat: this._track(
         new THREE.MeshStandardMaterial({
-          color: 0xd8f8ff,
-          emissive: 0x38d8ff,
-          emissiveIntensity: 2.4,
-          roughness: 0.15,
+          color: 0xdccaa4,
+          emissive: 0x735122,
+          emissiveIntensity: 0.95,
+          roughness: 0.28,
+          metalness: 0.72,
         })
       ),
     };

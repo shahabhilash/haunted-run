@@ -65,30 +65,62 @@ export const ENEMY_ROSTER = {
   },
 };
 
-function createSpectralAuraTexture() {
+function createShadowMistTexture() {
+  if (typeof document === 'undefined' || typeof document.createElement !== 'function') {
+    return null;
+  }
   const size = 128;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
 
   const grad = ctx.createRadialGradient(
     size / 2,
     size / 2,
-    6,
+    8,
     size / 2,
     size / 2,
     size / 2
   );
-  grad.addColorStop(0, 'rgba(170, 210, 255, 0.85)');
-  grad.addColorStop(0.45, 'rgba(110, 60, 190, 0.4)');
-  grad.addColorStop(1, 'rgba(10, 10, 20, 0)');
+  grad.addColorStop(0, 'rgba(20, 18, 17, 0.72)');
+  grad.addColorStop(0.55, 'rgba(42, 38, 34, 0.32)');
+  grad.addColorStop(1, 'rgba(10, 10, 12, 0)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
+}
+
+function createCreatureSkinTexture(baseHex = '#a69c8e') {
+  if (typeof document === 'undefined' || typeof document.createElement !== 'function') {
+    return null;
+  }
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, size, size);
+  for (let i = 0; i < 340; i++) {
+    ctx.fillStyle =
+      Math.random() > 0.45 ? 'rgba(40, 30, 26, 0.16)' : 'rgba(195, 186, 174, 0.16)';
+    ctx.fillRect(
+      Math.random() * size,
+      Math.random() * size,
+      2 + Math.random() * 5,
+      2 + Math.random() * 5
+    );
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
 
 /**
@@ -136,129 +168,148 @@ export class EnemyManager {
   }
 
   _track(resource) {
-    this.disposables.push(resource);
+    if (resource) this.disposables.push(resource);
     return resource;
   }
 
   _initSharedAssets() {
-    const auraTex = this._track(createSpectralAuraTexture());
+    const mistTex = this._track(createShadowMistTexture());
+    const skinTex = this._track(createCreatureSkinTexture('#a89d8e'));
+    const bruteSkinTex = this._track(createCreatureSkinTexture('#786f66'));
 
     this.shared = {
       auraMat: this._track(
         new THREE.MeshBasicMaterial({
-          map: auraTex,
+          map: mistTex,
+          color: 0x2a2622,
           transparent: true,
-          opacity: 0.72,
+          opacity: 0.52,
           depthWrite: false,
           side: THREE.DoubleSide,
         })
       ),
-      warningRingGeo: this._track(new THREE.RingGeometry(0.6, 0.95, 16)),
+      warningRingGeo: this._track(new THREE.RingGeometry(0.62, 0.92, 16)),
       warningPadMat: this._track(
         new THREE.MeshBasicMaterial({
-          color: 0xff3048,
+          color: 0x9c1e26,
           transparent: true,
-          opacity: 0.58,
+          opacity: 0.45,
           side: THREE.DoubleSide,
         })
       ),
-      safeStripGeo: this._track(new THREE.PlaneGeometry(1.2, 4.8)),
+      safeStripGeo: this._track(new THREE.PlaneGeometry(1.15, 4.6)),
       safeStripMat: this._track(
         new THREE.MeshBasicMaterial({
-          color: 0x6ce8ff,
+          color: 0xc2ab7e,
           transparent: true,
-          opacity: 0.72,
+          opacity: 0.52,
           side: THREE.DoubleSide,
         })
       ),
-      auraPlaneGeo: this._track(new THREE.PlaneGeometry(2.2, 2.2)),
+      auraPlaneGeo: this._track(new THREE.PlaneGeometry(1.85, 2.1)),
 
-      // Crawler materials & parts
+      // Shared dark hollow socket & subtle dead pupil materials (no bright neon orbs)
+      socketMat: this._track(new THREE.MeshBasicMaterial({ color: 0x050405 })),
+      deadEyeMat: this._track(new THREE.MeshBasicMaterial({ color: 0xc4bca8 })),
+      bruteEyeMat: this._track(new THREE.MeshBasicMaterial({ color: 0xb08b72 })),
+      socketGeo: this._track(new THREE.SphereGeometry(0.038, 7, 7)),
+      eyeGeo: this._track(new THREE.SphereGeometry(0.016, 6, 6)),
+      ragMat: this._track(
+        new THREE.MeshStandardMaterial({
+          color: 0x231f1c,
+          roughness: 0.95,
+          side: THREE.DoubleSide,
+        })
+      ),
+
+      // Crawler: emaciated pale crawling figure in filthy rags
       crawlerBodyMat: this._track(
         new THREE.MeshStandardMaterial({
-          color: 0x161922,
-          emissive: 0x262912,
-          emissiveIntensity: 0.55,
-          roughness: 0.85,
+          color: 0x9e9283,
+          map: skinTex,
+          roughness: 0.88,
         })
       ),
-      crawlerEyeMat: this._track(new THREE.MeshBasicMaterial({ color: 0xb8ff3c })),
-      crawlerBodyGeo: this._track(new THREE.CylinderGeometry(0.28, 0.36, 1.35, 7)),
-      crawlerHeadGeo: this._track(new THREE.SphereGeometry(0.25, 8, 8)),
-      crawlerLimbGeo: this._track(new THREE.BoxGeometry(0.1, 0.65, 0.1)),
-      spineGeo: this._track(new THREE.ConeGeometry(0.08, 0.36, 4)),
+      crawlerBodyGeo: this._track(new THREE.CylinderGeometry(0.18, 0.14, 1.05, 8)),
+      crawlerHeadGeo: this._track(new THREE.SphereGeometry(0.17, 10, 8)),
+      crawlerLimbGeo: this._track(new THREE.CylinderGeometry(0.045, 0.032, 0.62, 6)),
+      spineGeo: this._track(new THREE.BoxGeometry(0.09, 0.14, 0.14)),
 
-      // Phantom materials & parts
+      // Phantom: pale shrouded burial apparition (no cyan/purple glow)
       phantomMat: this._track(
         new THREE.MeshStandardMaterial({
-          color: 0x56c8ff,
-          emissive: 0x3f2499,
-          emissiveIntensity: 1.4,
+          color: 0x9c968d,
+          map: skinTex,
+          roughness: 0.92,
           transparent: true,
-          opacity: 0.85,
+          opacity: 0.9,
           side: THREE.DoubleSide,
         })
       ),
-      phantomBodyGeo: this._track(new THREE.ConeGeometry(0.5, 2.0, 7)),
-      phantomHeadGeo: this._track(new THREE.SphereGeometry(0.24, 10, 10)),
-      phantomEyeMat: this._track(
-        new THREE.MeshBasicMaterial({ color: 0xd9fbff, transparent: true, opacity: 1 })
-      ),
+      phantomBodyGeo: this._track(new THREE.CylinderGeometry(0.2, 0.38, 1.68, 8)),
+      phantomHeadGeo: this._track(new THREE.SphereGeometry(0.165, 10, 9)),
 
-      // Brute materials & parts
+      // Brute: hulking battered pale-grey humanoid giant with stained rags (no cartoon horns)
       bruteBodyMat: this._track(
         new THREE.MeshStandardMaterial({
-          color: 0x17121b,
-          emissive: 0x450912,
-          emissiveIntensity: 0.85,
-          roughness: 0.82,
+          color: 0x7a7066,
+          map: bruteSkinTex,
+          roughness: 0.88,
         })
       ),
-      bruteEyeMat: this._track(new THREE.MeshBasicMaterial({ color: 0xff2b38 })),
-      bruteTorsoGeo: this._track(new THREE.BoxGeometry(1.35, 1.5, 0.88)),
-      bruteLegGeo: this._track(new THREE.BoxGeometry(0.42, 1.0, 0.48)),
-      bruteArmGeo: this._track(new THREE.BoxGeometry(0.36, 1.35, 0.38)),
-      bruteHeadGeo: this._track(new THREE.BoxGeometry(0.55, 0.52, 0.52)),
-      bruteHornGeo: this._track(new THREE.ConeGeometry(0.12, 0.55, 5)),
+      bruteTorsoGeo: this._track(new THREE.CylinderGeometry(0.56, 0.38, 1.38, 8)),
+      bruteLegGeo: this._track(new THREE.CylinderGeometry(0.17, 0.13, 0.98, 7)),
+      bruteArmGeo: this._track(new THREE.CylinderGeometry(0.14, 0.11, 1.18, 7)),
+      bruteHeadGeo: this._track(new THREE.SphereGeometry(0.25, 10, 9)),
+      bruteShoulderGeo: this._track(new THREE.BoxGeometry(1.18, 0.34, 0.56)),
 
-      // Screamer materials & parts
+      // Screamer: hollow pale corpse figure in tattered dark shroud
       screamerMat: this._track(
         new THREE.MeshStandardMaterial({
-          color: 0x8e99b5,
-          emissive: 0x381c52,
-          emissiveIntensity: 1.2,
-          transparent: true,
-          opacity: 0.88,
+          color: 0xafa496,
+          map: skinTex,
+          roughness: 0.86,
         })
       ),
-      screamerJawGeo: this._track(new THREE.BoxGeometry(0.2, 0.24, 0.18)),
+      screamerJawGeo: this._track(new THREE.BoxGeometry(0.11, 0.12, 0.12)),
 
-      // Shadow Twins materials & parts
+      // Shadow Twins: dark hunched twin stalkers with pale scarred faces
       twinsMat: this._track(
         new THREE.MeshStandardMaterial({
-          color: 0x0a0b14,
-          emissive: 0x3a0f5c,
-          emissiveIntensity: 1.1,
+          color: 0x1b191b,
+          roughness: 0.94,
           transparent: true,
-          opacity: 0.9,
+          opacity: 0.95,
         })
       ),
-      twinsEyeMat: this._track(new THREE.MeshBasicMaterial({ color: 0xd946ff })),
-      twinsTetherGeo: this._track(new THREE.CylinderGeometry(0.035, 0.035, 1.0, 5)),
-      eyeGeo: this._track(new THREE.SphereGeometry(0.055, 6, 6)),
+      twinsFaceMat: this._track(
+        new THREE.MeshStandardMaterial({
+          color: 0xa4998a,
+          map: skinTex,
+          roughness: 0.88,
+        })
+      ),
+      twinsTetherMat: this._track(
+        new THREE.MeshBasicMaterial({
+          color: 0x151416,
+          transparent: true,
+          opacity: 0.55,
+        })
+      ),
+      twinsTetherGeo: this._track(new THREE.CylinderGeometry(0.02, 0.02, 1.0, 5)),
 
-      // Compact boss health indicator (Brute)
-      hpBarBgGeo: this._track(new THREE.PlaneGeometry(0.96, 0.09)),
-      hpBarFillGeo: this._track(new THREE.PlaneGeometry(0.9, 0.05)),
+      // Restrained boss health indicator (Brute)
+      hpBarBgGeo: this._track(new THREE.PlaneGeometry(0.96, 0.085)),
+      hpBarFillGeo: this._track(new THREE.PlaneGeometry(0.9, 0.048)),
       hpBarBgMat: this._track(
         new THREE.MeshBasicMaterial({
-          color: 0x16070d,
+          color: 0x110b0c,
           side: THREE.DoubleSide,
         })
       ),
       hpBarFillMat: this._track(
         new THREE.MeshBasicMaterial({
-          color: 0xff3b52,
+          color: 0xb0232e,
           side: THREE.DoubleSide,
         })
       ),
@@ -292,31 +343,40 @@ export class EnemyManager {
       body.castShadow = true;
       rig.add(body);
 
+      // Torn mud-stained cloth draped over spine + sharp protruding vertebrae
       for (let i = -1; i <= 1; i++) {
-        const sp = new THREE.Mesh(this.shared.spineGeo, this.shared.crawlerBodyMat);
-        sp.position.set(0, 0.72, i * 0.35);
+        const sp = new THREE.Mesh(this.shared.spineGeo, this.shared.ragMat);
+        sp.position.set(0, 0.58, i * 0.3);
         rig.add(sp);
       }
 
       const head = new THREE.Mesh(this.shared.crawlerHeadGeo, this.shared.crawlerBodyMat);
-      head.position.set(0, 0.45, 0.72);
+      head.scale.set(0.88, 1.05, 0.96);
+      head.position.set(0, 0.44, 0.62);
       rig.add(head);
 
-      const e1 = new THREE.Mesh(this.shared.eyeGeo, this.shared.crawlerEyeMat);
-      e1.position.set(-0.09, 0.5, 0.92);
-      const e2 = new THREE.Mesh(this.shared.eyeGeo, this.shared.crawlerEyeMat);
-      e2.position.set(0.09, 0.5, 0.92);
-      rig.add(e1, e2);
+      // Dark sunken sockets & pale pinprick pupils + crooked mouth cavity
+      for (const s of [-1, 1]) {
+        const sock = new THREE.Mesh(this.shared.socketGeo, this.shared.socketMat);
+        sock.position.set(s * 0.062, 0.47, 0.76);
+        const eye = new THREE.Mesh(this.shared.eyeGeo, this.shared.deadEyeMat);
+        eye.position.set(s * 0.062, 0.47, 0.785);
+        rig.add(sock, eye);
+      }
+      const mouth = new THREE.Mesh(this.shared.screamerJawGeo, this.shared.socketMat);
+      mouth.scale.set(0.7, 0.45, 0.4);
+      mouth.position.set(0, 0.38, 0.76);
+      rig.add(mouth);
 
       const limbs = [];
       for (const side of [-1, 1]) {
-        for (const zOff of [-0.35, 0.35]) {
+        for (const zOff of [-0.36, 0.32]) {
           const limb = new THREE.Mesh(
             this.shared.crawlerLimbGeo,
             this.shared.crawlerBodyMat
           );
-          limb.position.set(side * 0.45, 0.32, zOff);
-          limb.rotation.z = side * 0.45;
+          limb.position.set(side * 0.38, 0.28, zOff);
+          limb.rotation.z = side * 0.42;
           rig.add(limb);
           limbs.push({ mesh: limb, side, zOff });
         }
@@ -337,22 +397,32 @@ export class EnemyManager {
       group.add(warn);
 
       const rig = new THREE.Group();
-      const body = new THREE.Mesh(this.shared.phantomBodyGeo, this.shared.phantomMat);
-      body.position.y = 1.15;
+      const body = new THREE.Mesh(this.shared.phantomBodyGeo, this.shared.ragMat);
+      body.position.y = 1.05;
+      body.castShadow = true;
       rig.add(body);
 
+      // Torn pale shroud cape over hunched shoulders
+      const shawl = new THREE.Mesh(this.shared.bruteShoulderGeo, this.shared.phantomMat);
+      shawl.scale.set(0.55, 0.75, 0.65);
+      shawl.position.set(0, 1.78, 0);
+      rig.add(shawl);
+
       const head = new THREE.Mesh(this.shared.phantomHeadGeo, this.shared.phantomMat);
-      head.position.y = 2.15;
+      head.scale.set(0.86, 1.15, 0.94);
+      head.position.set(0, 2.06, -0.02);
       rig.add(head);
 
-      const e1 = new THREE.Mesh(this.shared.eyeGeo, this.shared.phantomEyeMat);
-      e1.position.set(-0.08, 2.18, 0.21);
-      const e2 = new THREE.Mesh(this.shared.eyeGeo, this.shared.phantomEyeMat);
-      e2.position.set(0.08, 2.18, 0.21);
-      rig.add(e1, e2);
+      for (const s of [-1, 1]) {
+        const sock = new THREE.Mesh(this.shared.socketGeo, this.shared.socketMat);
+        sock.position.set(s * 0.058, 2.08, 0.12);
+        const eye = new THREE.Mesh(this.shared.eyeGeo, this.shared.deadEyeMat);
+        eye.position.set(s * 0.058, 2.08, 0.142);
+        rig.add(sock, eye);
+      }
 
       const aura = new THREE.Mesh(this.shared.auraPlaneGeo, this.shared.auraMat);
-      aura.position.y = 1.25;
+      aura.position.y = 1.15;
       rig.add(aura);
 
       group.add(rig);
@@ -373,41 +443,49 @@ export class EnemyManager {
 
       const rig = new THREE.Group();
       const torso = new THREE.Mesh(this.shared.bruteTorsoGeo, this.shared.bruteBodyMat);
-      torso.position.y = 1.75;
+      torso.position.y = 1.72;
+      torso.scale.set(1.08, 1, 0.72);
       torso.castShadow = true;
       rig.add(torso);
 
+      // Torn butcher apron / ragged waist wrap
+      const apron = new THREE.Mesh(this.shared.bruteShoulderGeo, this.shared.ragMat);
+      apron.scale.set(0.85, 2.2, 0.9);
+      apron.position.set(0, 1.32, 0.06);
+      rig.add(apron);
+
       const head = new THREE.Mesh(this.shared.bruteHeadGeo, this.shared.bruteBodyMat);
-      head.position.set(0, 2.72, 0.08);
+      head.scale.set(0.92, 1.12, 0.96);
+      head.position.set(0, 2.6, 0.08);
       rig.add(head);
 
       for (const side of [-1, 1]) {
-        const leg = new THREE.Mesh(this.shared.bruteLegGeo, this.shared.bruteBodyMat);
-        leg.position.set(side * 0.38, 0.5, 0);
+        const leg = new THREE.Mesh(this.shared.bruteLegGeo, this.shared.ragMat);
+        leg.position.set(side * 0.34, 0.5, 0);
         rig.add(leg);
 
-        const horn = new THREE.Mesh(this.shared.bruteHornGeo, this.shared.bruteBodyMat);
-        horn.position.set(side * 0.28, 3.08, 0.05);
-        horn.rotation.z = -side * 0.35;
-        rig.add(horn);
+        const sock = new THREE.Mesh(this.shared.socketGeo, this.shared.socketMat);
+        sock.scale.setScalar(1.25);
+        sock.position.set(side * 0.09, 2.64, 0.28);
+        rig.add(sock);
 
         const eye = new THREE.Mesh(this.shared.eyeGeo, this.shared.bruteEyeMat);
-        eye.position.set(side * 0.12, 2.76, 0.34);
+        eye.position.set(side * 0.09, 2.64, 0.31);
         rig.add(eye);
       }
 
       const armL = new THREE.Mesh(this.shared.bruteArmGeo, this.shared.bruteBodyMat);
-      armL.position.set(-0.88, 1.65, 0.1);
+      armL.position.set(-0.78, 1.62, 0.1);
       armL.castShadow = true;
       const armR = new THREE.Mesh(this.shared.bruteArmGeo, this.shared.bruteBodyMat);
-      armR.position.set(0.88, 1.65, 0.1);
+      armR.position.set(0.78, 1.62, 0.1);
       armR.castShadow = true;
       rig.add(armL, armR);
 
       group.add(rig);
 
       const hpBarGroup = new THREE.Group();
-      hpBarGroup.position.set(0, 3.65, 0);
+      hpBarGroup.position.set(0, 3.35, 0);
       const hpBg = new THREE.Mesh(
         this.shared.hpBarBgGeo,
         this.shared.hpBarBgMat
@@ -429,29 +507,32 @@ export class EnemyManager {
       boxes.push({ x: 0, halfW: 0.85, minY: 0, maxY: 2.9, halfD: 0.65 });
     } else if (id === 'screamer') {
       const rig = new THREE.Group();
-      const body = new THREE.Mesh(this.shared.phantomBodyGeo, this.shared.screamerMat);
-      body.position.y = 1.15;
+      const body = new THREE.Mesh(this.shared.phantomBodyGeo, this.shared.ragMat);
+      body.position.y = 1.05;
       rig.add(body);
 
       const head = new THREE.Mesh(this.shared.phantomHeadGeo, this.shared.screamerMat);
-      head.position.y = 2.15;
+      head.scale.set(0.86, 1.15, 0.94);
+      head.position.y = 2.06;
       rig.add(head);
 
-      const jaw = new THREE.Mesh(this.shared.screamerJawGeo, this.shared.twinsMat);
-      jaw.position.set(0, 1.98, 0.18);
+      const jaw = new THREE.Mesh(this.shared.screamerJawGeo, this.shared.screamerMat);
+      jaw.position.set(0.01, 1.9, 0.12);
+      jaw.rotation.z = -0.1;
       rig.add(jaw);
 
       for (const side of [-1, 1]) {
-        const eye = new THREE.Mesh(this.shared.eyeGeo, this.shared.phantomEyeMat);
-        eye.position.set(side * 0.08, 2.2, 0.22);
-        rig.add(eye);
+        const sock = new THREE.Mesh(this.shared.socketGeo, this.shared.socketMat);
+        sock.position.set(side * 0.058, 2.09, 0.12);
+        const eye = new THREE.Mesh(this.shared.eyeGeo, this.shared.deadEyeMat);
+        eye.position.set(side * 0.058, 2.09, 0.142);
+        rig.add(sock, eye);
       }
 
       group.add(rig);
       parts.rig = rig;
       parts.jaw = jaw;
       parts.screamTriggered = false;
-      // Screamer perches on road shoulder (non-blocking to player body, shootable near road edge)
       boxes.push({ x: 0, halfW: 0.72, minY: 0.2, maxY: 2.35, halfD: 0.65, shootOnly: true });
     } else if (id === 'shadow_twins') {
       const safeStrip = new THREE.Mesh(
@@ -474,18 +555,21 @@ export class EnemyManager {
         slot.add(warn);
 
         const body = new THREE.Mesh(this.shared.phantomBodyGeo, this.shared.twinsMat);
-        body.position.y = 1.15;
+        body.position.y = 1.05;
         body.castShadow = true;
         slot.add(body);
 
-        const head = new THREE.Mesh(this.shared.phantomHeadGeo, this.shared.twinsMat);
-        head.position.y = 2.18;
+        const head = new THREE.Mesh(this.shared.phantomHeadGeo, this.shared.twinsFaceMat);
+        head.scale.set(0.86, 1.14, 0.94);
+        head.position.y = 2.06;
         slot.add(head);
 
         for (const s of [-1, 1]) {
-          const eye = new THREE.Mesh(this.shared.eyeGeo, this.shared.twinsEyeMat);
-          eye.position.set(s * 0.08, 2.2, 0.21);
-          slot.add(eye);
+          const sock = new THREE.Mesh(this.shared.socketGeo, this.shared.socketMat);
+          sock.position.set(s * 0.058, 2.08, 0.12);
+          const eye = new THREE.Mesh(this.shared.eyeGeo, this.shared.deadEyeMat);
+          eye.position.set(s * 0.058, 2.08, 0.142);
+          slot.add(sock, eye);
         }
 
         group.add(slot);
@@ -493,9 +577,9 @@ export class EnemyManager {
         boxes.push({ x: 0, halfW: 0.72, minY: 0, maxY: 2.35, halfD: 0.52 });
       }
 
-      const tether = new THREE.Mesh(this.shared.twinsTetherGeo, this.shared.twinsEyeMat);
+      const tether = new THREE.Mesh(this.shared.twinsTetherGeo, this.shared.twinsTetherMat);
       tether.rotation.z = Math.PI / 2;
-      tether.position.y = 1.5;
+      tether.position.y = 1.45;
       group.add(tether);
 
       parts.twins = twins;
@@ -553,6 +637,9 @@ export class EnemyManager {
     enemy.group.position.set(0, 0, spawnZ);
     enemy.group.scale.set(1, 1, 1);
     enemy.group.rotation.set(0, 0, 0);
+    if (enemy.parts.rig) {
+      enemy.parts.rig.rotation.set(0, 0, 0);
+    }
     enemy.group.visible = true;
     enemy.hp = enemy.maxHp;
     enemy.hitFlashTimer = 0;
@@ -652,12 +739,14 @@ export class EnemyManager {
 
   _animateEnemy(enemy, dt, speed) {
     if (enemy.dissolving) {
+      // Believable creature defeat: buckle & collapse into dark ground mist rather than cartoon spin
       enemy.dissolveTimer += dt;
       const p = Math.min(1, enemy.dissolveTimer / 0.38);
-      const s = Math.max(0.01, 1 - p);
-      enemy.group.scale.setScalar(s);
-      enemy.group.rotation.y += dt * 10;
-      enemy.group.position.y += dt * 2.8;
+      enemy.group.position.y = -p * 1.15;
+      enemy.group.scale.set(1 - p * 0.15, Math.max(0.18, 1 - p * 0.82), 1 - p * 0.15);
+      if (enemy.parts.rig) {
+        enemy.parts.rig.rotation.x = p * 0.92;
+      }
       return;
     }
 
@@ -668,12 +757,18 @@ export class EnemyManager {
       }
     }
 
+    // Grounded physical recoil & temporary loss of balance on bullet impact
     if (enemy.hitFlashTimer > 0) {
       enemy.hitFlashTimer = Math.max(0, enemy.hitFlashTimer - dt);
-      const pulse = 1 + 0.14 * Math.sin(enemy.hitFlashTimer * 48);
-      enemy.group.scale.set(pulse, 1 / Math.sqrt(pulse), pulse);
-    } else {
-      enemy.group.scale.set(1, 1, 1);
+      const tNorm = enemy.hitFlashTimer / 0.22;
+      const jolt = Math.sin(tNorm * Math.PI);
+      if (enemy.parts.rig) {
+        enemy.parts.rig.rotation.x = -0.32 * jolt;
+        enemy.parts.rig.rotation.z = (enemy.id === 'phantom' ? 0.22 : -0.22) * jolt;
+      }
+    } else if (enemy.parts.rig && enemy.id !== 'screamer') {
+      enemy.parts.rig.rotation.x = 0;
+      enemy.parts.rig.rotation.z = 0;
     }
 
     const z = enemy.group.position.z;

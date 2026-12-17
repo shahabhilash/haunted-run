@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { CONFIG } from './config.js';
 
 /**
- * Pooled Supernatural Energy Projectiles, Muzzle Releases, and Impact Bursts.
+ * Pooled Grounded Horror Combat Effects:
+ * Warm tracer slugs, smoke trails, realistic muzzle flashes, and dark impact debris.
  * Zero runtime geometry/material allocations; strictly in-memory.
  */
 export class ProjectileManager {
@@ -37,45 +38,64 @@ export class ProjectileManager {
 
   _initSharedAssets() {
     this.shared = {
-      coreGeo: this._track(new THREE.SphereGeometry(0.18, 10, 10)),
-      spearGeo: this._track(new THREE.ConeGeometry(0.22, 0.75, 6)),
-      trailGeo: this._track(new THREE.SphereGeometry(0.11, 6, 6)),
-      coreMat: this._track(
+      // Sleek silver/amber slug tracer + natural smoke wisp trail
+      slugGeo: this._track(new THREE.CylinderGeometry(0.032, 0.042, 0.48, 6)),
+      tipGeo: this._track(new THREE.SphereGeometry(0.048, 6, 6)),
+      trailGeo: this._track(new THREE.SphereGeometry(0.075, 6, 6)),
+      slugMat: this._track(
         new THREE.MeshBasicMaterial({
-          color: 0xf4fcff,
+          color: 0xf0dcc0,
         })
       ),
-      auraMat: this._track(
+      emberMat: this._track(
         new THREE.MeshBasicMaterial({
-          color: 0x3ad8ff,
+          color: 0xffb35c,
           transparent: true,
-          opacity: 0.78,
+          opacity: 0.88,
         })
       ),
       trailMat: this._track(
         new THREE.MeshBasicMaterial({
-          color: 0x60e8ff,
+          color: 0x767470,
           transparent: true,
-          opacity: 0.52,
+          opacity: 0.36,
         })
       ),
 
-      muzzleRingGeo: this._track(new THREE.TorusGeometry(0.28, 0.045, 6, 14)),
+      // Realistic directional muzzle flare + smoke puff
+      muzzleConeGeo: this._track(new THREE.ConeGeometry(0.16, 0.42, 7)),
+      muzzleCoreGeo: this._track(new THREE.SphereGeometry(0.11, 7, 7)),
+      muzzleSmokeGeo: this._track(new THREE.SphereGeometry(0.18, 7, 7)),
       muzzleMat: this._track(
         new THREE.MeshBasicMaterial({
-          color: 0x8ef2ff,
+          color: 0xffc978,
           transparent: true,
-          opacity: 0.9,
+          opacity: 0.92,
+        })
+      ),
+      smokeMat: this._track(
+        new THREE.MeshBasicMaterial({
+          color: 0x6b6965,
+          transparent: true,
+          opacity: 0.42,
         })
       ),
 
-      sparkGeo: this._track(new THREE.OctahedronGeometry(0.11, 0)),
-      impactFlashGeo: this._track(new THREE.SphereGeometry(0.45, 8, 8)),
+      // Grounded dark ash/gore/stone impact chunks + brief spark
+      debrisGeo: this._track(new THREE.BoxGeometry(0.065, 0.065, 0.065)),
+      impactFlashGeo: this._track(new THREE.SphereGeometry(0.22, 7, 7)),
       impactMat: this._track(
         new THREE.MeshBasicMaterial({
-          color: 0xb8f8ff,
+          color: 0xffc272,
           transparent: true,
-          opacity: 0.9,
+          opacity: 0.85,
+        })
+      ),
+      debrisMat: this._track(
+        new THREE.MeshBasicMaterial({
+          color: 0x2b1514,
+          transparent: true,
+          opacity: 0.92,
         })
       ),
     };
@@ -84,20 +104,20 @@ export class ProjectileManager {
   _createProjectileInstance() {
     const group = new THREE.Group();
 
-    const core = new THREE.Mesh(this.shared.coreGeo, this.shared.coreMat);
-    group.add(core);
+    const slug = new THREE.Mesh(this.shared.slugGeo, this.shared.slugMat);
+    slug.rotation.x = Math.PI / 2;
+    group.add(slug);
 
-    const spear = new THREE.Mesh(this.shared.spearGeo, this.shared.auraMat);
-    spear.rotation.x = -Math.PI / 2;
-    spear.position.z = -0.2;
-    group.add(spear);
+    const tip = new THREE.Mesh(this.shared.tipGeo, this.shared.emberMat);
+    tip.position.z = -0.22;
+    group.add(tip);
 
-    // 3 glowing trail wisps trailing behind (+Z)
+    // Subtle smoke wisps trailing behind (+Z)
     const trails = [];
     for (let i = 0; i < 3; i++) {
       const wisp = new THREE.Mesh(this.shared.trailGeo, this.shared.trailMat);
-      wisp.position.z = 0.38 + i * 0.36;
-      wisp.scale.setScalar(1 - i * 0.24);
+      wisp.position.z = 0.34 + i * 0.38;
+      wisp.scale.setScalar(1 - i * 0.2);
       group.add(wisp);
       trails.push(wisp);
     }
@@ -106,32 +126,46 @@ export class ProjectileManager {
   }
 
   _createMuzzleInstance() {
-    const mat = this._track(this.shared.muzzleMat.clone());
-    const mesh = new THREE.Mesh(this.shared.muzzleRingGeo, mat);
-    return { mesh, mat, timer: 0 };
+    const group = new THREE.Group();
+    const flareMat = this._track(this.shared.muzzleMat.clone());
+    const smokeMat = this._track(this.shared.smokeMat.clone());
+
+    const cone = new THREE.Mesh(this.shared.muzzleConeGeo, flareMat);
+    cone.rotation.x = -Math.PI / 2;
+    cone.position.z = -0.18;
+    const core = new THREE.Mesh(this.shared.muzzleCoreGeo, flareMat);
+    const smoke = new THREE.Mesh(this.shared.muzzleSmokeGeo, smokeMat);
+    smoke.position.set(0, 0.05, -0.08);
+    group.add(cone, core, smoke);
+
+    return { group, mesh: group, flareMat, smokeMat, smoke, timer: 0 };
   }
 
   _createImpactInstance() {
     const group = new THREE.Group();
     const mat = this._track(this.shared.impactMat.clone());
+    const debrisMat = this._track(this.shared.debrisMat.clone());
+    const smokeMat = this._track(this.shared.smokeMat.clone());
+
     const flash = new THREE.Mesh(this.shared.impactFlashGeo, mat);
-    group.add(flash);
+    const smoke = new THREE.Mesh(this.shared.muzzleSmokeGeo, smokeMat);
+    group.add(flash, smoke);
 
     const sparks = [];
     for (let i = 0; i < 10; i++) {
-      const shard = new THREE.Mesh(this.shared.sparkGeo, mat);
+      const chunk = new THREE.Mesh(this.shared.debrisGeo, debrisMat);
       const theta = (i / 10) * Math.PI * 2;
-      const up = ((i % 3) - 1) * 0.65;
-      group.add(shard);
+      const spread = 2.1 + (i % 3) * 1.1;
+      group.add(chunk);
       sparks.push({
-        mesh: shard,
-        vx: Math.cos(theta) * (3.8 + (i % 2) * 1.6),
-        vy: up * 3.2 + 1.2,
-        vz: Math.sin(theta) * (3.8 + (i % 3) * 1.2),
+        mesh: chunk,
+        vx: Math.cos(theta) * spread,
+        vy: 1.4 + (i % 4) * 0.9,
+        vz: Math.sin(theta) * spread,
       });
     }
 
-    return { group, flash, mat, sparks, timer: 0 };
+    return { group, flash, smoke, mat, debrisMat, smokeMat, sparks, timer: 0 };
   }
 
   _warmUpPools() {
@@ -147,7 +181,7 @@ export class ProjectileManager {
   }
 
   /**
-   * Fires a supernatural projectile forward while the player keeps running.
+   * Fires a grounded tracer round ahead while the runner keeps sprinting.
    * @param {number} x
    * @param {number} y
    * @param {number} [z]
@@ -162,16 +196,19 @@ export class ProjectileManager {
     this.scene.add(proj.group);
     this.activeProjectiles.push(proj);
 
-    // Spawn muzzle energy-release ring
+    // Spawn realistic directional muzzle flash + subtle smoke puff
     const muzzle =
       this.muzzlePool.length > 0
         ? this.muzzlePool.pop()
         : this._createMuzzleInstance();
-    muzzle.timer = 0.18;
-    muzzle.mesh.position.set(x, y, z);
-    muzzle.mesh.scale.setScalar(0.5);
-    muzzle.mat.opacity = 0.92;
-    this.scene.add(muzzle.mesh);
+    muzzle.timer = 0.22;
+    muzzle.group.position.set(x, y, z);
+    muzzle.group.scale.setScalar(0.8);
+    muzzle.flareMat.opacity = 0.92;
+    muzzle.smokeMat.opacity = 0.4;
+    muzzle.smoke.position.set(0, 0.04, -0.08);
+    muzzle.smoke.scale.setScalar(0.65);
+    this.scene.add(muzzle.group);
     this.activeMuzzles.push(muzzle);
   }
 
@@ -182,50 +219,57 @@ export class ProjectileManager {
         : this._createImpactInstance();
     imp.timer = 0.36;
     imp.group.position.set(x, y, z);
-    imp.flash.scale.setScalar(0.6);
-    imp.mat.opacity = 0.95;
-    for (const sp of imp.sparks) {
+    imp.flash.scale.setScalar(0.5);
+    imp.smoke.scale.setScalar(0.75);
+    imp.mat.opacity = 0.85;
+    imp.debrisMat.opacity = 0.92;
+    imp.smokeMat.opacity = 0.42;
+    for (let i = 0; i < imp.sparks.length; i++) {
+      const sp = imp.sparks[i];
       sp.mesh.position.set(0, 0, 0);
+      sp.mesh.rotation.set(i * 0.5, i * 0.8, 0);
       sp.mesh.scale.setScalar(1);
+      sp.curVy = sp.vy;
     }
     this.scene.add(imp.group);
     this.activeImpacts.push(imp);
   }
 
-  /**
-   * Advances projectiles, tests hits against supernatural enemies, and animates trails/impacts.
-   * @param {number} dt
-   * @param {boolean} isPlaying
-   * @param {{ checkProjectileHit?: (box: THREE.Box3) => any }} [enemyManager]
-   * @param {(result: any) => void} [onHitEnemy]
-   */
   update(dt, isPlaying, enemyManager = null, onHitEnemy = null) {
-    // Update muzzle flashes
+    // Update muzzle flare & gunsmoke dissipation
     for (let i = this.activeMuzzles.length - 1; i >= 0; i--) {
       const m = this.activeMuzzles[i];
       m.timer -= dt;
-      const progress = 1 - Math.max(0, m.timer / 0.18);
-      m.mesh.scale.setScalar(0.5 + progress * 1.9);
-      m.mat.opacity = 0.92 * (1 - progress);
+      const p = 1 - Math.max(0, m.timer / 0.22);
+      m.flareMat.opacity = Math.max(0, 0.92 * (1 - p * 2.4)); // fast sharp flash
+      m.smokeMat.opacity = 0.4 * (1 - p);
+      m.smoke.position.y += dt * 0.85;
+      m.smoke.scale.setScalar(0.65 + p * 1.65);
       if (m.timer <= 0) {
-        this.scene.remove(m.mesh);
+        this.scene.remove(m.group);
         this.activeMuzzles.splice(i, 1);
         this.muzzlePool.push(m);
       }
     }
 
-    // Update impact particle bursts
+    // Update dark debris gravity arcs & subtle smoke dissipation
     for (let i = this.activeImpacts.length - 1; i >= 0; i--) {
       const imp = this.activeImpacts[i];
       imp.timer -= dt;
-      const progress = 1 - Math.max(0, imp.timer / 0.36);
-      imp.flash.scale.setScalar(0.6 + progress * 2.1);
-      imp.mat.opacity = 0.95 * (1 - progress);
+      const p = 1 - Math.max(0, imp.timer / 0.36);
+      imp.flash.scale.setScalar(0.5 + p * 1.1);
+      imp.mat.opacity = Math.max(0, 0.85 * (1 - p * 2.5));
+      imp.smoke.scale.setScalar(0.75 + p * 2.2);
+      imp.smokeMat.opacity = 0.42 * (1 - p);
+      imp.debrisMat.opacity = 0.92 * (1 - p);
+
       for (const sp of imp.sparks) {
+        sp.curVy -= 15.0 * dt;
         sp.mesh.position.x += sp.vx * dt;
-        sp.mesh.position.y += sp.vy * dt;
+        sp.mesh.position.y += sp.curVy * dt;
         sp.mesh.position.z += sp.vz * dt;
-        sp.mesh.scale.setScalar(Math.max(0.1, 1 - progress));
+        sp.mesh.rotation.x += dt * 8;
+        sp.mesh.scale.setScalar(Math.max(0.2, 1 - p * 0.6));
       }
       if (imp.timer <= 0) {
         this.scene.remove(imp.group);
@@ -236,13 +280,12 @@ export class ProjectileManager {
 
     if (!isPlaying) return;
 
-    // Advance projectiles along -Z and test supernatural enemy collisions
+    // Advance projectiles along -Z and test creature collisions
     for (let i = this.activeProjectiles.length - 1; i >= 0; i--) {
       const proj = this.activeProjectiles[i];
       const p = proj.group.position;
       proj.prevZ = p.z;
       p.z -= CONFIG.COMBAT.PROJECTILE_SPEED * dt;
-      proj.group.rotation.z += dt * 12;
 
       if (enemyManager && typeof enemyManager.checkProjectileHit === 'function') {
         const minZ = Math.min(p.z, proj.prevZ) - 0.6;
@@ -278,7 +321,7 @@ export class ProjectileManager {
     }
     while (this.activeMuzzles.length > 0) {
       const m = this.activeMuzzles.pop();
-      this.scene.remove(m.mesh);
+      this.scene.remove(m.group);
       this.muzzlePool.push(m);
     }
     while (this.activeImpacts.length > 0) {
