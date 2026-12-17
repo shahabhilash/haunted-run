@@ -245,6 +245,14 @@ export class Game {
     this.onStateChange(this.state);
   }
 
+  setGraphicsQuality(level) {
+    this.hauntedScene.setGraphicsQuality(level);
+  }
+
+  getGraphicsQuality() {
+    return this.hauntedScene.graphicsLevel;
+  }
+
   _handleResize() {
     const width = window.innerWidth;
     const height = window.innerHeight;
@@ -491,15 +499,37 @@ export class Game {
     );
 
     this.ghost.update(dt, isPlaying, this.player.group.position);
+
+    const chaseFactor = !isPlaying
+      ? 0
+      : Math.max(
+          this.chaseSequenceTimer > 0 ? 0.85 : 0,
+          this.ghost.pressure,
+          this.ghost.aiState === 'lunging' || this.ghost.aiState === 'caught' ? 1 : 0
+        );
+
     this.hauntedScene.update(
       dt,
       activeSpeed,
       isPlaying,
       this.player.group.position,
       this.ghost.shakeIntensity,
-      this.distance
+      this.distance,
+      {
+        chaseFactor,
+        boostActive: this.boostTimer > 0,
+        isCatchSequence,
+      }
     );
     this.hauntedScene.render();
+
+    const distortion = this.hauntedScene.graphicsPreset.postDistortion
+      ? Math.max(
+          this.ghost.distortionIntensity,
+          this.hitFlash * 0.9,
+          this.chaseSequenceTimer > 0 ? 0.35 : 0
+        )
+      : 0;
 
     this.onHudUpdate({
       pressure: this.ghost.pressure,
@@ -508,6 +538,7 @@ export class Game {
         this.hitFlash * 0.85,
         this.chaseSequenceTimer > 0 ? 0.45 : 0
       ),
+      distortionIntensity: distortion,
       aiState: this.ghost.aiState,
       aggression: this.ghost.aggression,
       distance: this.distance,
@@ -524,6 +555,7 @@ export class Game {
       eventAlert: this.eventAlert,
       hitFlash: this.hitFlash,
       biomeName: this.currentBiomeName,
+      graphicsLevel: this.hauntedScene.graphicsLevel,
     });
 
     if (isCatchSequence && this.ghost.stateTimer <= 0) {

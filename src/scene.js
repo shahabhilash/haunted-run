@@ -52,6 +52,8 @@ export class HauntedScene {
 
     this.disposables = [];
     this.elapsed = 0;
+    this.graphicsLevel = CONFIG.DEFAULT_GRAPHICS;
+    this.graphicsPreset = CONFIG.GRAPHICS_PRESETS[this.graphicsLevel];
 
     // Reusable target colors for smooth biome atmosphere transitions
     this._targetBg = new THREE.Color();
@@ -65,7 +67,8 @@ export class HauntedScene {
     this._setupLighting();
     this._setupSkyBackdrop();
     this.environment = new ProceduralEnvironment(this.scene);
-    this._setupDustParticles();
+    this._setupAtmosphericParticles();
+    this.setGraphicsQuality(this.graphicsLevel);
   }
 
   _track(resource) {
@@ -101,6 +104,11 @@ export class HauntedScene {
     this.rimLight = new THREE.DirectionalLight(CONFIG.COLORS.RIM_LIGHT, 0.48);
     this.rimLight.position.set(12, 9, -28);
     this.scene.add(this.rimLight);
+
+    // Dramatic chase-sequence crimson accent light behind the runner
+    this.chaseLight = new THREE.PointLight(0xff1b33, 0, 18, 1.5);
+    this.chaseLight.position.set(0, 3.2, 3.5);
+    this.scene.add(this.chaseLight);
   }
 
   _setupSkyBackdrop() {
@@ -168,18 +176,19 @@ export class HauntedScene {
     this.scene.add(this.stars);
   }
 
-  _setupDustParticles() {
-    const count = 160;
-    const positions = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) {
-      positions[i * 3] = (Math.random() - 0.5) * 22;
-      positions[i * 3 + 1] = 0.4 + Math.random() * 5.2;
-      positions[i * 3 + 2] = 6 - Math.random() * 64;
+  _setupAtmosphericParticles() {
+    // 1. Moonlit dust motes
+    this.maxDustCount = 160;
+    const dustPos = new Float32Array(this.maxDustCount * 3);
+    for (let i = 0; i < this.maxDustCount; i++) {
+      dustPos[i * 3] = (Math.random() - 0.5) * 22;
+      dustPos[i * 3 + 1] = 0.4 + Math.random() * 5.2;
+      dustPos[i * 3 + 2] = 6 - Math.random() * 64;
     }
 
-    const geo = this._track(new THREE.BufferGeometry());
-    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    const mat = this._track(
+    const dustGeo = this._track(new THREE.BufferGeometry());
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+    const dustMat = this._track(
       new THREE.PointsMaterial({
         color: 0x99b3e6,
         size: 0.08,
@@ -187,8 +196,95 @@ export class HauntedScene {
         opacity: 0.45,
       })
     );
-    this.dustPoints = new THREE.Points(geo, mat);
+    this.dustPoints = new THREE.Points(dustGeo, dustMat);
     this.scene.add(this.dustPoints);
+
+    // 2. Rising fire embers (for torches, burning houses, fire walls)
+    this.maxEmberCount = 70;
+    const emberPos = new Float32Array(this.maxEmberCount * 3);
+    for (let i = 0; i < this.maxEmberCount; i++) {
+      emberPos[i * 3] = (Math.random() > 0.5 ? 1 : -1) * (4.2 + Math.random() * 4.5);
+      emberPos[i * 3 + 1] = 0.3 + Math.random() * 4.5;
+      emberPos[i * 3 + 2] = 4 - Math.random() * 52;
+    }
+    const emberGeo = this._track(new THREE.BufferGeometry());
+    emberGeo.setAttribute('position', new THREE.BufferAttribute(emberPos, 3));
+    const emberMat = this._track(
+      new THREE.PointsMaterial({
+        color: 0xff8d3b,
+        size: 0.11,
+        transparent: true,
+        opacity: 0.72,
+      })
+    );
+    this.emberPoints = new THREE.Points(emberGeo, emberMat);
+    this.scene.add(this.emberPoints);
+
+    // 3. Low drifting smoke / mist wisps
+    this.maxSmokeCount = 48;
+    const smokePos = new Float32Array(this.maxSmokeCount * 3);
+    for (let i = 0; i < this.maxSmokeCount; i++) {
+      smokePos[i * 3] = (Math.random() - 0.5) * 16;
+      smokePos[i * 3 + 1] = 0.25 + Math.random() * 1.4;
+      smokePos[i * 3 + 2] = 4 - Math.random() * 50;
+    }
+    const smokeGeo = this._track(new THREE.BufferGeometry());
+    smokeGeo.setAttribute('position', new THREE.BufferAttribute(smokePos, 3));
+    const smokeMat = this._track(
+      new THREE.PointsMaterial({
+        color: 0x3b4459,
+        size: 0.65,
+        transparent: true,
+        opacity: 0.18,
+        depthWrite: false,
+      })
+    );
+    this.smokePoints = new THREE.Points(smokeGeo, smokeMat);
+    this.scene.add(this.smokePoints);
+  }
+
+  /**
+   * Switches graphics preset ('low' | 'medium' | 'high') in memory without dropping frames.
+   * @param {'low' | 'medium' | 'high'} level
+   */
+  setGraphicsQuality(level) {
+    const preset = CONFIG.GRAPHICS_PRESETS[level] || CONFIG.GRAPHICS_PRESETS.medium;
+    this.graphicsLevel = preset.id;
+    this.graphicsPreset = preset;
+
+    this.renderer.setPixelRatio(
+      Math.min(window.devicePixelRatio || 1, preset.pixelRatioCap)
+    );
+    this.renderer.shadowMap.enabled = preset.shadows;
+    this.moonLight.castShadow = preset.shadows;
+
+    if (this.moonLight.shadow.mapSize.x !== preset.shadowSize) {
+      this.moonLight.shadow.mapSize.set(preset.shadowSize, preset.shadowSize);
+      if (this.moonLight.shadow.map) {
+        this.moonLight.shadow.map.dispose();
+        this.moonLight.shadow.map = null;
+      }
+    }
+
+    this.dustPoints.geometry.setDrawRange(
+      0,
+      Math.max(20, Math.floor(this.maxDustCount * preset.particleScale))
+    );
+    this.emberPoints.geometry.setDrawRange(
+      0,
+      Math.max(12, Math.floor(this.maxEmberCount * preset.particleScale))
+    );
+    this.smokePoints.geometry.setDrawRange(
+      0,
+      Math.max(8, Math.floor(this.maxSmokeCount * preset.particleScale))
+    );
+
+    if (!preset.cameraFovEffects && this.camera.fov !== CONFIG.CAMERA.FOV) {
+      this.camera.fov = CONFIG.CAMERA.FOV;
+      this.camera.updateProjectionMatrix();
+    }
+
+    this.environment.setGraphicsQuality(preset);
   }
 
   reset() {
@@ -211,7 +307,7 @@ export class HauntedScene {
     this.stars.visible = true;
   }
 
-  _updateAtmosphere(dt, distanceRun) {
+  _updateAtmosphere(dt, distanceRun, chaseFactor) {
     const biome = this.environment.getBiomeAtDistance(distanceRun);
     const blend = 1 - Math.exp(-1.8 * dt);
 
@@ -224,9 +320,14 @@ export class HauntedScene {
 
     this.scene.background.lerp(this._targetBg, blend);
     this.scene.fog.color.lerp(this._targetFog, blend);
+
+    // Distance-based fog thickening + subtle chase pressure compression
+    const distFogBoost = THREE.MathUtils.clamp(distanceRun / 900, 0, 0.0055);
+    const targetFogDensity =
+      biome.fogDensity + distFogBoost + chaseFactor * 0.0035;
     this.scene.fog.density = THREE.MathUtils.lerp(
       this.scene.fog.density,
-      biome.fogDensity,
+      targetFogDensity,
       blend
     );
 
@@ -241,10 +342,21 @@ export class HauntedScene {
     this.moonLight.color.lerp(this._targetMoon, blend);
     this.moonLight.intensity = THREE.MathUtils.lerp(
       this.moonLight.intensity,
-      biome.moonIntensity,
+      biome.moonIntensity * (1 - chaseFactor * 0.2),
       blend
     );
     this.rimLight.color.lerp(this._targetRim, blend);
+
+    // Dramatic pulsing crimson lighting during chase sequences & high danger
+    const targetChaseIntensity =
+      chaseFactor > 0.25
+        ? chaseFactor * (3.2 + Math.sin(this.elapsed * 9.0) * 0.85)
+        : 0;
+    this.chaseLight.intensity = THREE.MathUtils.lerp(
+      this.chaseLight.intensity,
+      targetChaseIntensity,
+      1 - Math.exp(-6 * dt)
+    );
 
     // Fade moon & stars underground in Forbidden Cave
     this._skyBlend = THREE.MathUtils.lerp(this._skyBlend, biome.skyVisible, blend);
@@ -264,29 +376,73 @@ export class HauntedScene {
    * @param {THREE.Vector3} playerPosition
    * @param {number} [shakeIntensity]
    * @param {number} [distanceRun]
+   * @param {{ chaseFactor?: number, boostActive?: boolean, isCatchSequence?: boolean }} [fx]
    */
-  update(dt, speed, isPlaying, playerPosition, shakeIntensity = 0, distanceRun = 0) {
+  update(
+    dt,
+    speed,
+    isPlaying,
+    playerPosition,
+    shakeIntensity = 0,
+    distanceRun = 0,
+    fx = {}
+  ) {
     this.elapsed += dt;
+    const chaseFactor = fx.chaseFactor || 0;
 
     this.environment.update(dt, speed, isPlaying, distanceRun);
     if (isPlaying) {
-      this._updateAtmosphere(dt, distanceRun);
+      this._updateAtmosphere(dt, distanceRun, chaseFactor);
+    } else {
+      this.chaseLight.intensity = THREE.MathUtils.lerp(
+        this.chaseLight.intensity,
+        0,
+        1 - Math.exp(-6 * dt)
+      );
     }
 
     // Drift dust motes through moonlight
-    const posAttr = this.dustPoints.geometry.getAttribute('position');
-    const arr = posAttr.array;
+    const dustAttr = this.dustPoints.geometry.getAttribute('position');
+    const dustArr = dustAttr.array;
     const moteScroll = isPlaying ? speed * 0.65 : 0.4;
-    for (let i = 0; i < arr.length; i += 3) {
-      arr[i] += Math.sin(this.elapsed + i) * 0.12 * dt;
-      arr[i + 1] += Math.cos(this.elapsed * 0.8 + i) * 0.08 * dt;
-      arr[i + 2] += moteScroll * dt;
-      if (arr[i + 2] > 8) {
-        arr[i + 2] = -58;
-        arr[i] = (Math.random() - 0.5) * 22;
+    for (let i = 0; i < dustArr.length; i += 3) {
+      dustArr[i] += Math.sin(this.elapsed + i) * 0.12 * dt;
+      dustArr[i + 1] += Math.cos(this.elapsed * 0.8 + i) * 0.08 * dt;
+      dustArr[i + 2] += moteScroll * dt;
+      if (dustArr[i + 2] > 8) {
+        dustArr[i + 2] = -58;
+        dustArr[i] = (Math.random() - 0.5) * 22;
       }
     }
-    posAttr.needsUpdate = true;
+    dustAttr.needsUpdate = true;
+
+    // Rise & swirl fire embers
+    const emberAttr = this.emberPoints.geometry.getAttribute('position');
+    const emberArr = emberAttr.array;
+    for (let i = 0; i < emberArr.length; i += 3) {
+      emberArr[i] += Math.sin(this.elapsed * 3.1 + i) * 0.35 * dt;
+      emberArr[i + 1] += (0.85 + (i % 3) * 0.2) * dt;
+      emberArr[i + 2] += (isPlaying ? speed * 0.85 : 0.2) * dt;
+      if (emberArr[i + 1] > 5.5 || emberArr[i + 2] > 6) {
+        emberArr[i] = (Math.random() > 0.5 ? 1 : -1) * (4.2 + Math.random() * 4.5);
+        emberArr[i + 1] = 0.25;
+        emberArr[i + 2] = -46 * Math.random();
+      }
+    }
+    emberAttr.needsUpdate = true;
+
+    // Low smoke & ground fog wisps
+    const smokeAttr = this.smokePoints.geometry.getAttribute('position');
+    const smokeArr = smokeAttr.array;
+    for (let i = 0; i < smokeArr.length; i += 3) {
+      smokeArr[i] += Math.cos(this.elapsed * 0.9 + i) * 0.28 * dt;
+      smokeArr[i + 2] += (isPlaying ? speed * 0.72 : 0.35) * dt;
+      if (smokeArr[i + 2] > 6) {
+        smokeArr[i] = (Math.random() - 0.5) * 16;
+        smokeArr[i + 2] = -48;
+      }
+    }
+    smokeAttr.needsUpdate = true;
 
     // Smooth third-person follow camera (tracks horizontal & vertical player movement)
     if (isPlaying) {
@@ -325,6 +481,25 @@ export class HauntedScene {
       this.camera.position.y += Math.cos(this.elapsed * 61) * mag * 0.7;
     }
 
+    // Smooth camera FOV dynamics (boost rush / caught dread zoom)
+    if (this.graphicsPreset.cameraFovEffects) {
+      const targetFov = !isPlaying
+        ? CONFIG.CAMERA.FOV
+        : fx.isCatchSequence
+        ? 54.5
+        : fx.boostActive
+        ? 65
+        : CONFIG.CAMERA.FOV;
+      if (Math.abs(this.camera.fov - targetFov) > 0.05) {
+        this.camera.fov = THREE.MathUtils.lerp(
+          this.camera.fov,
+          targetFov,
+          1 - Math.exp(-5.5 * dt)
+        );
+        this.camera.updateProjectionMatrix();
+      }
+    }
+
     this.camera.lookAt(this.cameraTarget);
   }
 
@@ -336,7 +511,8 @@ export class HauntedScene {
     if (width <= 0 || height <= 0) return;
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const cap = this.graphicsPreset ? this.graphicsPreset.pixelRatioCap : 2;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cap));
     this.renderer.setSize(width, height, false);
   }
 

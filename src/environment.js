@@ -79,6 +79,42 @@ function createRoadTexture() {
   return texture;
 }
 
+function createWaterReflectionTexture() {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#07131e';
+  ctx.fillRect(0, 0, size, size);
+
+  let seed = 7717;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+
+  for (let i = 0; i < 180; i++) {
+    const x = rand() * size;
+    const y = rand() * size;
+    const w = 16 + rand() * 44;
+    const h = 2 + rand() * 4;
+    const cyan = rand() > 0.4;
+    ctx.fillStyle = cyan
+      ? 'rgba(80, 210, 255, 0.22)'
+      : 'rgba(170, 120, 255, 0.18)';
+    ctx.fillRect(x, y, w, h);
+  }
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(2, 3);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
 /**
  * Generates an eerie procedural soil/moss texture for the flanking ground.
  */
@@ -164,6 +200,7 @@ export class ProceduralEnvironment {
   _initSharedAssets() {
     const roadTexture = this._track(createRoadTexture());
     const outerTexture = this._track(createOuterGroundTexture());
+    this.waterTexture = this._track(createWaterReflectionTexture());
 
     this.shared = {
       // Base 3-lane track
@@ -173,8 +210,10 @@ export class ProceduralEnvironment {
       roadMat: this._track(
         new THREE.MeshStandardMaterial({
           map: roadTexture,
-          roughness: 0.88,
-          metalness: 0.08,
+          bumpMap: roadTexture,
+          bumpScale: 0.045,
+          roughness: 0.78,
+          metalness: 0.12,
         })
       ),
       outerGroundGeo: this._track(
@@ -286,9 +325,10 @@ export class ProceduralEnvironment {
       ),
       waterMat: this._track(
         new THREE.MeshStandardMaterial({
-          color: 0x07131e,
-          roughness: 0.14,
-          metalness: 0.72,
+          color: 0x0b1d2e,
+          map: this.waterTexture,
+          roughness: 0.1,
+          metalness: 0.86,
         })
       ),
       trapRuneMat: this._track(
@@ -953,6 +993,14 @@ export class ProceduralEnvironment {
     }
   }
 
+  setGraphicsQuality(preset) {
+    this.shared.roadMat.bumpScale = preset.shadows ? 0.045 : 0;
+    this.shared.waterMat.map = preset.waterReflections ? this.waterTexture : null;
+    this.shared.waterMat.roughness = preset.waterReflections ? 0.1 : 0.45;
+    this.shared.waterMat.metalness = preset.waterReflections ? 0.86 : 0.25;
+    this.shared.waterMat.needsUpdate = true;
+  }
+
   reset() {
     while (this.activeSegments.length > 0) {
       const seg = this.activeSegments.pop();
@@ -982,7 +1030,12 @@ export class ProceduralEnvironment {
 
     if (isPlaying && speed > 0) {
       let minZ = Infinity;
-      for (const seg of this.activeSegments) {
+      if (this.shared.waterMat.map) {
+      this.waterTexture.offset.y -= dt * 0.18;
+      this.waterTexture.offset.x = Math.sin(this.elapsed * 0.5) * 0.05;
+    }
+
+    for (const seg of this.activeSegments) {
         seg.group.position.z += speed * dt;
         if (seg.group.position.z < minZ) {
           minZ = seg.group.position.z;
@@ -1005,6 +1058,11 @@ export class ProceduralEnvironment {
           minZ = nextSeg.group.position.z;
         }
       }
+    }
+
+    if (this.shared.waterMat.map) {
+      this.waterTexture.offset.y -= dt * 0.18;
+      this.waterTexture.offset.x = Math.sin(this.elapsed * 0.5) * 0.05;
     }
 
     for (const seg of this.activeSegments) {

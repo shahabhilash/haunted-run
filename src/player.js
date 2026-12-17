@@ -449,6 +449,7 @@ export class Player {
       this.rig.position.y = THREE.MathUtils.lerp(this.rig.position.y, 0, blend);
       this.rig.rotation.x = THREE.MathUtils.lerp(this.rig.rotation.x, upward ? -0.1 : 0.08, blend);
       this.rig.scale.y = THREE.MathUtils.lerp(this.rig.scale.y, 1.04, blend);
+      this.headGroup.rotation.x = THREE.MathUtils.lerp(this.headGroup.rotation.x, upward ? 0.12 : -0.18, blend);
       this.scarfTail.rotation.x = THREE.MathUtils.lerp(this.scarfTail.rotation.x, 1.05, blend);
       return;
     }
@@ -464,6 +465,7 @@ export class Player {
       this.leftArm.rotation.x = THREE.MathUtils.lerp(this.leftArm.rotation.x, -0.5, blend);
       this.rightArm.rotation.x = THREE.MathUtils.lerp(this.rightArm.rotation.x, 0.15, blend);
       this.lanternGroup.rotation.x = THREE.MathUtils.lerp(this.lanternGroup.rotation.x, -0.9, blend);
+      this.headGroup.rotation.x = THREE.MathUtils.lerp(this.headGroup.rotation.x, -0.35, blend);
       this.scarfTail.rotation.x = THREE.MathUtils.lerp(this.scarfTail.rotation.x, 0.35, blend);
       return;
     }
@@ -491,6 +493,8 @@ export class Player {
     this.rig.position.y = THREE.MathUtils.lerp(this.rig.position.y, bounce, blend);
     this.rig.rotation.x = THREE.MathUtils.lerp(this.rig.rotation.x, -0.14, blend);
     this.rig.scale.y = THREE.MathUtils.lerp(this.rig.scale.y, squash, blend);
+    this.headGroup.rotation.x = THREE.MathUtils.lerp(this.headGroup.rotation.x, 0.08, blend);
+    this.headGroup.rotation.y = Math.sin(stride * 0.5) * 0.06;
     this.scarfTail.rotation.x = 0.75 + Math.sin(stride * 1.3) * 0.22;
   }
 
@@ -508,6 +512,8 @@ export class Player {
     this.rig.position.y = Math.sin(breath) * 0.025;
     this.rig.rotation.x = THREE.MathUtils.lerp(this.rig.rotation.x, 0, blend);
     this.rig.scale.y = THREE.MathUtils.lerp(this.rig.scale.y, 1, blend);
+    this.headGroup.rotation.y = Math.sin(this.animTime * 0.9) * 0.16;
+    this.headGroup.rotation.x = Math.sin(breath) * 0.04;
     this.scarfTail.rotation.x = 0.25 + Math.sin(breath * 1.4) * 0.06;
   }
 

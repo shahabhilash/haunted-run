@@ -10,6 +10,7 @@ const hud = document.getElementById('hud');
 const caughtScreen = document.getElementById('caught-screen');
 const caughtSummary = document.getElementById('caught-summary');
 const terrorVignette = document.getElementById('terror-vignette');
+const distortionOverlay = document.getElementById('supernatural-distortion');
 const dreadFill = document.getElementById('dread-fill');
 const dreadStatus = document.getElementById('dread-status');
 const hudDistance = document.getElementById('hud-distance');
@@ -24,6 +25,8 @@ const boostTime = document.getElementById('boost-time');
 const eventAlertEl = document.getElementById('event-alert');
 const startBtn = document.getElementById('start-btn');
 const menuBtn = document.getElementById('menu-btn');
+const hudGfxBtn = document.getElementById('hud-gfx-btn');
+const gfxButtons = Array.from(document.querySelectorAll('.gfx-btn'));
 const retryBtn = document.getElementById('retry-btn');
 const caughtMenuBtn = document.getElementById('caught-menu-btn');
 const errorScreen = document.getElementById('error-screen');
@@ -40,13 +43,23 @@ function updateUIForState(state) {
 
   if (state !== 'playing') {
     terrorVignette.style.opacity = '0';
+    distortionOverlay.style.opacity = '0';
     eventAlertEl.classList.remove('visible');
   }
+}
+
+function syncGraphicsUI(level) {
+  for (const btn of gfxButtons) {
+    btn.classList.toggle('active', btn.dataset.gfx === level);
+  }
+  const shortLabel = level === 'low' ? 'Low' : level === 'high' ? 'High' : 'Med';
+  hudGfxBtn.textContent = `GFX: ${shortLabel}`;
 }
 
 function updateHud({
   pressure,
   terrorIntensity,
+  distortionIntensity = 0,
   aiState,
   distance,
   score,
@@ -63,6 +76,7 @@ function updateHud({
   const pct = Math.round(pressure * 100);
   dreadFill.style.width = `${pct}%`;
   terrorVignette.style.opacity = terrorIntensity.toFixed(3);
+  distortionOverlay.style.opacity = distortionIntensity.toFixed(3);
   hudDistance.textContent = String(Math.floor(distance));
   hudScore.textContent = score.toLocaleString();
   hudCombo.textContent = `${multiplier}x`;
@@ -148,6 +162,24 @@ function bootstrap() {
   caughtMenuBtn.addEventListener('click', () => {
     game.returnToMenu();
   });
+
+  for (const btn of gfxButtons) {
+    btn.addEventListener('click', () => {
+      const level = btn.dataset.gfx || 'medium';
+      game.setGraphicsQuality(level);
+      syncGraphicsUI(level);
+    });
+  }
+
+  hudGfxBtn.addEventListener('click', () => {
+    const order = ['low', 'medium', 'high'];
+    const current = game.getGraphicsQuality();
+    const next = order[(order.indexOf(current) + 1) % order.length];
+    game.setGraphicsQuality(next);
+    syncGraphicsUI(next);
+  });
+
+  syncGraphicsUI(game.getGraphicsQuality());
 
   // Allow the initial WebGL frame and progress bar to settle before revealing menu
   requestAnimationFrame(() => {

@@ -52,6 +52,44 @@ export const CONFIG = {
   // Touch gesture threshold (pixels) for zero-lag swipe detection
   SWIPE_THRESHOLD_PX: 24,
 
+  // Three graphics quality presets (stored in memory only)
+  GRAPHICS_PRESETS: {
+    low: {
+      id: 'low',
+      label: 'Low',
+      pixelRatioCap: 1.0,
+      shadows: false,
+      shadowSize: 512,
+      particleScale: 0.35,
+      postDistortion: false,
+      waterReflections: false,
+      cameraFovEffects: false,
+    },
+    medium: {
+      id: 'medium',
+      label: 'Medium',
+      pixelRatioCap: 1.5,
+      shadows: true,
+      shadowSize: 1024,
+      particleScale: 0.7,
+      postDistortion: true,
+      waterReflections: true,
+      cameraFovEffects: true,
+    },
+    high: {
+      id: 'high',
+      label: 'High',
+      pixelRatioCap: 2.0,
+      shadows: true,
+      shadowSize: 2048,
+      particleScale: 1.0,
+      postDistortion: true,
+      waterReflections: true,
+      cameraFovEffects: true,
+    },
+  },
+  DEFAULT_GRAPHICS: 'medium',
+
   // Supernatural Ghost Antagonist & Chase-Pressure System
   GHOST: {
     MIN_CHASE_Z: 1.15,

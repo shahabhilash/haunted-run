@@ -31,6 +31,7 @@ export class Ghost {
 
     this.shakeIntensity = 0;
     this.terrorIntensity = 0;
+    this.distortionIntensity = 0;
     this.summonFlashTimer = 0;
 
     this._buildModel();
@@ -301,6 +302,7 @@ export class Ghost {
     this.lateralSide = 1;
     this.shakeIntensity = 0;
     this.terrorIntensity = 0;
+    this.distortionIntensity = 0;
     this.summonFlashTimer = 0;
 
     this.group.position.set(
@@ -546,6 +548,9 @@ export class Ghost {
 
     this.rig.position.set(jitter, hover, 0);
     this.rig.rotation.x = isAttacking ? -0.34 : -0.18 - this.pressure * 0.1;
+    // Unnatural hollow-chest spectral breath expansion
+    const ribPulse = 1 + Math.sin(this.animTime * 4.5) * 0.05;
+    this.rig.scale.set(ribPulse, 1, 1);
 
     // Eerie twitching head tilts
     const headTwitch =
@@ -557,10 +562,28 @@ export class Ghost {
       1 - Math.exp(-14 * dt)
     );
 
-    // Reaching clawed arms lunge forward during attacks
-    const reach = isAttacking ? 1.25 : 0.72 + Math.sin(this.animTime * 4.2) * 0.18;
+    // Reaching clawed arms lunge forward during attacks with predatory swipe
+    const swipe = isAttacking ? Math.sin(this.animTime * 16) * 0.35 : 0;
+    const reach = (isAttacking ? 1.25 : 0.72 + Math.sin(this.animTime * 4.2) * 0.18) + swipe;
     this.leftArm.rotation.x = reach;
-    this.rightArm.rotation.x = reach + Math.cos(this.animTime * 4.8) * 0.16;
+    this.rightArm.rotation.x = reach + Math.cos(this.animTime * 4.8) * 0.16 - swipe * 0.6;
+
+    // Supernatural visual distortion signal (peaks on vanish/reappear/lunge/summon)
+    const targetDistortion =
+      this.aiState === 'reappearing' || this.aiState === 'vanishing'
+        ? 0.95
+        : isAttacking
+        ? 0.85
+        : this.summonFlashTimer > 0
+        ? 0.55
+        : this.pressure > 0.72
+        ? (this.pressure - 0.72) * 1.4
+        : 0;
+    this.distortionIntensity = THREE.MathUtils.lerp(
+      this.distortionIntensity,
+      THREE.MathUtils.clamp(targetDistortion, 0, 1),
+      1 - Math.exp(-10 * dt)
+    );
 
     // Undulating lower spectral wisps
     for (let i = 0; i < this.shroudWisps.length; i++) {
