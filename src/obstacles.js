@@ -52,6 +52,10 @@ export class ObstacleManager {
 
     this.disposables = [];
     this.activeEvents = [];
+    this.poolByType = new Map();
+    for (const type of OBSTACLE_TYPES) {
+      this.poolByType.set(type, []);
+    }
     this.elapsed = 0;
     this.distanceSinceLastSpawn = 0;
     this.nextSpawnDistance = 22;
@@ -64,6 +68,7 @@ export class ObstacleManager {
     this._tempMax = new THREE.Vector3();
 
     this._initSharedAssets();
+    this._warmUpPool();
   }
 
   _track(resource) {
@@ -343,110 +348,100 @@ export class ObstacleManager {
     }
   }
 
-  _spawnEvent(type, difficulty, speed) {
-    const group = new THREE.Group();
-    const spawnZ = -Math.max(66, speed * 4.3);
-    group.position.set(0, 0, spawnZ);
+  _warmUpPool() {
+    for (const type of OBSTACLE_TYPES) {
+      const pool = this.poolByType.get(type);
+      for (let i = 0; i < 2; i++) {
+        pool.push(this._createEventTemplate(type));
+      }
+    }
+  }
 
-    const boxes = [];
+  _createEventTemplate(type) {
+    const group = new THREE.Group();
+    const slots = [];
     const animParts = [];
+    const boxes = [];
+    let safeIndicator = null;
     let posture = 'any';
     let severity = 0.34;
-    let triggerSoundPlayed = false;
 
     if (type === 'fire_wall') {
-      const count = difficulty > 0.35 && Math.random() < 0.55 ? 2 : 1;
-      const { blocked } = this._pickBlockedLanes(count);
-
-      for (const laneIdx of blocked) {
-        const lx = CONFIG.LANES[laneIdx];
-        this._addWarningPad(group, lx, 0, 1);
+      severity = 0.36;
+      for (let s = 0; s < 2; s++) {
+        const slot = new THREE.Group();
+        this._addWarningPad(slot, 0, 0, 1);
 
         const base = new THREE.Mesh(this.shared.fireBaseGeo, this.shared.fireMat);
-        base.position.set(lx, 0.12, 0);
-        group.add(base);
+        base.position.set(0, 0.12, 0);
+        slot.add(base);
 
         for (let f = -1; f <= 1; f++) {
           const flame = new THREE.Mesh(
             this.shared.flameConeGeo,
             f === 0 ? this.shared.fireCoreMat : this.shared.fireMat
           );
-          flame.position.set(lx + f * 0.55, 1.25, 0);
-          group.add(flame);
-          animParts.push({ kind: 'flame', mesh: flame, phase: laneIdx + f });
+          flame.position.set(f * 0.55, 1.25, 0);
+          slot.add(flame);
+          animParts.push({ kind: 'flame', mesh: flame, phase: s + f });
         }
 
-        boxes.push({ x: lx, halfW: 0.86, minY: 0, maxY: 2.55, halfD: 0.52 });
+        group.add(slot);
+        slots.push(slot);
+        boxes.push({ x: 0, halfW: 0.86, minY: 0, maxY: 2.55, halfD: 0.52 });
       }
-      severity = 0.36;
     } else if (type === 'falling_pillar') {
-      const { blocked } = this._pickBlockedLanes(1);
-      const lx = CONFIG.LANES[blocked[0]];
-      this._addWarningPad(group, lx, 0, 1.2);
+      severity = 0.38;
+      const slot = new THREE.Group();
+      this._addWarningPad(slot, 0, 0, 1.2);
 
       const pivot = new THREE.Group();
-      const sideSign = lx <= 0 ? -1 : 1;
-      pivot.position.set(lx + sideSign * 1.4, 0, 0);
-
       const col = new THREE.Mesh(this.shared.pillarColGeo, this.shared.stoneMat);
       col.position.set(0, 1.8, 0);
       col.castShadow = true;
       col.receiveShadow = true;
       pivot.add(col);
-      group.add(pivot);
+      slot.add(pivot);
 
-      animParts.push({
-        kind: 'fall_pillar',
-        pivot,
-        sideSign,
-        progress: 0,
-      });
-
-      boxes.push({ x: lx, halfW: 0.88, minY: 0, maxY: 1.65, halfD: 0.65 });
-      severity = 0.38;
+      group.add(slot);
+      slots.push(slot);
+      animParts.push({ kind: 'fall_pillar', pivot, sideSign: 1, progress: 0 });
+      boxes.push({ x: 0, halfW: 0.88, minY: 0, maxY: 1.65, halfD: 0.65 });
     } else if (type === 'shadow_barrier') {
       posture = 'slide';
-      const spanAll = difficulty > 0.25 || Math.random() < 0.7;
-      const lanes = spanAll ? [0, 1, 2] : this._pickBlockedLanes(2).blocked;
-
-      for (const laneIdx of lanes) {
-        const lx = CONFIG.LANES[laneIdx];
-        this._addWarningPad(group, lx, 0, 0.9);
+      severity = 0.34;
+      for (let s = 0; s < 3; s++) {
+        const slot = new THREE.Group();
+        this._addWarningPad(slot, 0, 0, 0.9);
 
         const bar = new THREE.Mesh(this.shared.shadowBeamGeo, this.shared.shadowMat);
-        bar.position.set(lx, 1.94, 0); // Bottom edge at 1.94 - 0.84 = 1.10 (safe to slide under!)
+        bar.position.set(0, 1.94, 0);
         bar.castShadow = true;
-        group.add(bar);
+        slot.add(bar);
         animParts.push({ kind: 'pulse_y', mesh: bar, baseY: 1.94, amp: 0.04 });
 
-        // Overhead arrow pointing down into safe slide clearance
         const arrow = new THREE.Mesh(this.shared.chevronGeo, this.shared.safePathMat);
         arrow.rotation.x = Math.PI;
-        arrow.position.set(lx, 0.68, 0.35);
-        group.add(arrow);
+        arrow.position.set(0, 0.68, 0.35);
+        slot.add(arrow);
 
-        boxes.push({ x: lx, halfW: 0.95, minY: 1.08, maxY: 2.78, halfD: 0.48 });
+        group.add(slot);
+        slots.push(slot);
+        boxes.push({ x: 0, halfW: 0.95, minY: 1.08, maxY: 2.78, halfD: 0.48 });
       }
-
-      // Flanking rune posts
       for (const side of [-1, 1]) {
         const post = new THREE.Mesh(this.shared.shadowPostGeo, this.shared.stoneMat);
         post.position.set(side * 3.85, 1.4, 0);
         post.castShadow = true;
         group.add(post);
       }
-      severity = 0.34;
     } else if (type === 'ghost_block') {
-      const count = difficulty > 0.45 && Math.random() < 0.5 ? 2 : 1;
-      const { blocked } = this._pickBlockedLanes(count);
-
-      for (const laneIdx of blocked) {
-        const lx = CONFIG.LANES[laneIdx];
-        this._addWarningPad(group, lx, 0, 1);
+      severity = 0.4;
+      for (let s = 0; s < 2; s++) {
+        const slot = new THREE.Group();
+        this._addWarningPad(slot, 0, 0, 1);
 
         const phantom = new THREE.Group();
-        phantom.position.set(lx, 0, 0);
-
         const body = new THREE.Mesh(this.shared.phantomBodyGeo, this.shared.phantomMat);
         body.position.y = 1.32;
         body.castShadow = true;
@@ -462,14 +457,15 @@ export class ObstacleManager {
         eyeR.position.set(0.08, 2.48, 0.22);
         phantom.add(eyeL, eyeR);
 
-        group.add(phantom);
-        animParts.push({ kind: 'hover', mesh: phantom, baseY: 0.15, phase: laneIdx });
-
-        boxes.push({ x: lx, halfW: 0.84, minY: 0, maxY: 2.65, halfD: 0.55 });
+        slot.add(phantom);
+        group.add(slot);
+        slots.push(slot);
+        animParts.push({ kind: 'hover', mesh: phantom, baseY: 0.15, phase: s });
+        boxes.push({ x: 0, halfW: 0.84, minY: 0, maxY: 2.65, halfD: 0.55 });
       }
-      severity = 0.4;
     } else if (type === 'broken_bridge') {
       posture = 'jump';
+      severity = 0.42;
 
       const chasm = new THREE.Mesh(this.shared.chasmGeo, this.shared.chasmMat);
       chasm.rotation.x = -Math.PI / 2;
@@ -489,65 +485,42 @@ export class ObstacleManager {
       }
 
       boxes.push({ x: 0, halfW: 3.9, minY: -0.2, maxY: 0.24, halfD: 0.78 });
-      severity = 0.42;
     } else if (type === 'falling_tree') {
-      const side = Math.random() < 0.5 ? -1 : 1;
-      const blockedCount = difficulty > 0.45 && Math.random() < 0.5 ? 2 : 1;
-      const blocked =
-        side < 0
-          ? blockedCount === 2
-            ? [0, 1]
-            : [0]
-          : blockedCount === 2
-          ? [1, 2]
-          : [2];
-
-      for (const laneIdx of blocked) {
-        this._addWarningPad(group, CONFIG.LANES[laneIdx], 0, 1);
+      severity = 0.36;
+      for (let s = 0; s < 2; s++) {
+        const pad = this._addWarningPad(group, 0, 0, 1);
+        slots.push(pad);
+        boxes.push({ x: 0, halfW: 0.88, minY: 0, maxY: 1.35, halfD: 0.58 });
       }
 
       const pivot = new THREE.Group();
-      pivot.position.set(side * 4.2, 0, 0);
-
       const trunk = new THREE.Mesh(this.shared.treeTrunkGeo, this.shared.barkMat);
       trunk.position.y = 2.2;
       trunk.castShadow = true;
       pivot.add(trunk);
 
       const br = new THREE.Mesh(this.shared.treeBranchGeo, this.shared.barkMat);
-      br.position.set(-side * 0.5, 3.1, 0);
-      br.rotation.z = side * 0.65;
+      br.position.set(-0.5, 3.1, 0);
+      br.rotation.z = 0.65;
       pivot.add(br);
 
       group.add(pivot);
       animParts.push({
         kind: 'fall_tree',
         pivot,
-        side,
-        targetAngle: side * (Math.PI / 2 - 0.14),
+        branch: br,
+        side: -1,
+        targetAngle: -(Math.PI / 2 - 0.14),
         progress: 0,
       });
-
-      for (const laneIdx of blocked) {
-        boxes.push({
-          x: CONFIG.LANES[laneIdx],
-          halfW: 0.88,
-          minY: 0,
-          maxY: 1.35,
-          halfD: 0.58,
-        });
-      }
-      severity = 0.36;
     } else if (type === 'flying_spirits') {
-      const count = difficulty > 0.3 ? 2 : 1;
-      const { blocked } = this._pickBlockedLanes(count);
-
-      for (const laneIdx of blocked) {
-        const lx = CONFIG.LANES[laneIdx];
-        this._addWarningPad(group, lx, 2.2, 2.4);
+      severity = 0.36;
+      for (let s = 0; s < 2; s++) {
+        const slot = new THREE.Group();
+        this._addWarningPad(slot, 0, 2.2, 2.4);
 
         const spirit = new THREE.Group();
-        spirit.position.set(lx, 1.1, -6.5);
+        spirit.position.set(0, 1.1, -6.5);
 
         const core = new THREE.Mesh(this.shared.spiritCoreGeo, this.shared.spiritMat);
         spirit.add(core);
@@ -557,10 +530,12 @@ export class ObstacleManager {
         tail.position.z = -0.8;
         spirit.add(tail);
 
-        group.add(spirit);
-        animParts.push({ kind: 'spirit_swoop', mesh: spirit, phase: laneIdx * 1.4 });
+        slot.add(spirit);
+        group.add(slot);
+        slots.push(slot);
+        animParts.push({ kind: 'spirit_swoop', mesh: spirit, phase: s * 1.4 });
         boxes.push({
-          x: lx,
+          x: 0,
           halfW: 0.78,
           minY: 0.35,
           maxY: 2.1,
@@ -568,12 +543,12 @@ export class ObstacleManager {
           followMesh: spirit,
         });
       }
-      severity = 0.36;
     } else if (type === 'collapsing_tunnel') {
-      const { blocked, safe } = this._pickBlockedLanes(2);
-      this._addSafeIndicator(group, CONFIG.LANES[safe[0]]);
+      severity = 0.48;
+      safeIndicator = new THREE.Group();
+      this._addSafeIndicator(safeIndicator, 0);
+      group.add(safeIndicator);
 
-      // Stone tunnel arch framing
       const top = new THREE.Mesh(this.shared.tunnelArchTopGeo, this.shared.stoneMat);
       top.position.set(0, 5.4, 0);
       top.castShadow = true;
@@ -586,24 +561,26 @@ export class ObstacleManager {
         group.add(wall);
       }
 
-      for (const laneIdx of blocked) {
-        const lx = CONFIG.LANES[laneIdx];
-        this._addWarningPad(group, lx, 0, 1.1);
+      for (let s = 0; s < 2; s++) {
+        const slot = new THREE.Group();
+        this._addWarningPad(slot, 0, 0, 1.1);
 
         const slab = new THREE.Mesh(
           this.shared.tunnelSlabGeo,
           this.shared.crackedStoneMat
         );
-        slab.position.set(lx, 4.4, 0);
+        slab.position.set(0, 4.4, 0);
         slab.castShadow = true;
-        group.add(slab);
+        slot.add(slab);
 
+        group.add(slot);
+        slots.push(slot);
         animParts.push({ kind: 'slam_slab', mesh: slab, progress: 0 });
-        boxes.push({ x: lx, halfW: 0.88, minY: 0, maxY: 2.75, halfD: 0.75 });
+        boxes.push({ x: 0, halfW: 0.88, minY: 0, maxY: 2.75, halfD: 0.75 });
       }
-      severity = 0.48;
     } else if (type === 'ghost_hands') {
       posture = 'jump';
+      severity = 0.38;
       for (const lx of CONFIG.LANES) {
         this._addWarningPad(group, lx, 0, 0.85);
 
@@ -625,43 +602,167 @@ export class ObstacleManager {
         group.add(handGroup);
         animParts.push({ kind: 'erupt_hands', mesh: handGroup, progress: 0 });
       }
-
       boxes.push({ x: 0, halfW: 3.4, minY: 0, maxY: 1.02, halfD: 0.52 });
-      severity = 0.38;
     } else if (type === 'fog_attack') {
-      const { blocked, safe } = this._pickBlockedLanes(2);
-      this._addSafeIndicator(group, CONFIG.LANES[safe[0]]);
+      severity = 0.34;
+      safeIndicator = new THREE.Group();
+      this._addSafeIndicator(safeIndicator, 0);
+      group.add(safeIndicator);
 
-      for (const laneIdx of blocked) {
-        const lx = CONFIG.LANES[laneIdx];
+      for (let s = 0; s < 2; s++) {
+        const slot = new THREE.Group();
         for (let c = 0; c < 3; c++) {
           const cloud = new THREE.Mesh(this.shared.fogCloudGeo, this.shared.fogMat);
-          cloud.position.set(lx + (c - 1) * 0.35, 1.1 + (c % 2) * 0.6, (c - 1) * 0.75);
+          cloud.position.set((c - 1) * 0.35, 1.1 + (c % 2) * 0.6, (c - 1) * 0.75);
           cloud.scale.set(1.05, 1.15, 1.25);
-          group.add(cloud);
-          animParts.push({ kind: 'fog_swirl', mesh: cloud, phase: laneIdx + c });
+          slot.add(cloud);
+          animParts.push({ kind: 'fog_swirl', mesh: cloud, phase: s + c });
         }
 
-        boxes.push({ x: lx, halfW: 0.88, minY: 0, maxY: 2.65, halfD: 1.15 });
+        group.add(slot);
+        slots.push(slot);
+        boxes.push({ x: 0, halfW: 0.88, minY: 0, maxY: 2.65, halfD: 1.15 });
       }
-      severity = 0.34;
     }
 
-    this.scene.add(group);
-    this.activeEvents.push({
+    return {
       type,
       group,
-      boxes,
+      slots,
+      safeIndicator,
+      allBoxes: boxes,
+      boxes: [],
       animParts,
       posture,
       severity,
       hit: false,
       dodged: false,
-      triggerSoundPlayed,
-    });
+      nearMissCandidate: false,
+      triggerSoundPlayed: false,
+    };
+  }
 
-    this.lastPosture = posture;
+  _spawnEvent(type, difficulty, speed) {
+    const pool = this.poolByType.get(type);
+    const ev =
+      pool && pool.length > 0 ? pool.pop() : this._createEventTemplate(type);
+
+    const spawnZ = -Math.max(66, speed * 4.3);
+    ev.group.position.set(0, 0, spawnZ);
+    ev.hit = false;
+    ev.dodged = false;
+    ev.nearMissCandidate = false;
+    ev.triggerSoundPlayed = false;
+    ev.boxes.length = 0;
+
+    // Reset animated sub-parts
+    for (const part of ev.animParts) {
+      if (part.kind === 'fall_pillar' || part.kind === 'fall_tree') {
+        part.progress = 0;
+        part.pivot.rotation.z = 0;
+      } else if (part.kind === 'slam_slab') {
+        part.progress = 0;
+        part.mesh.position.y = 4.4;
+      } else if (part.kind === 'erupt_hands') {
+        part.progress = 0;
+        part.mesh.position.y = -0.95;
+      } else if (part.kind === 'spirit_swoop') {
+        part.mesh.position.z = -6.5;
+      }
+    }
+
+    if (type === 'fire_wall' || type === 'ghost_block' || type === 'flying_spirits') {
+      const threshold = type === 'fire_wall' ? 0.35 : type === 'ghost_block' ? 0.45 : 0.3;
+      const count = difficulty > threshold && Math.random() < 0.55 ? 2 : 1;
+      const { blocked } = this._pickBlockedLanes(count);
+      for (let i = 0; i < ev.slots.length; i++) {
+        const active = i < blocked.length;
+        ev.slots[i].visible = active;
+        if (active) {
+          const lx = CONFIG.LANES[blocked[i]];
+          ev.slots[i].position.x = lx;
+          ev.allBoxes[i].x = lx;
+          ev.boxes.push(ev.allBoxes[i]);
+        }
+      }
+    } else if (type === 'falling_pillar') {
+      const { blocked } = this._pickBlockedLanes(1);
+      const lx = CONFIG.LANES[blocked[0]];
+      const sideSign = lx <= 0 ? -1 : 1;
+      ev.slots[0].position.x = lx;
+      ev.animParts[0].sideSign = sideSign;
+      ev.animParts[0].pivot.position.set(sideSign * 1.4, 0, 0);
+      ev.allBoxes[0].x = lx;
+      ev.boxes.push(ev.allBoxes[0]);
+    } else if (type === 'shadow_barrier') {
+      const spanAll = difficulty > 0.25 || Math.random() < 0.7;
+      const lanes = spanAll ? [0, 1, 2] : this._pickBlockedLanes(2).blocked;
+      for (let i = 0; i < ev.slots.length; i++) {
+        const active = i < lanes.length;
+        ev.slots[i].visible = active;
+        if (active) {
+          const lx = CONFIG.LANES[lanes[i]];
+          ev.slots[i].position.x = lx;
+          ev.allBoxes[i].x = lx;
+          ev.boxes.push(ev.allBoxes[i]);
+        }
+      }
+    } else if (type === 'falling_tree') {
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const blockedCount = difficulty > 0.45 && Math.random() < 0.5 ? 2 : 1;
+      const blocked =
+        side < 0
+          ? blockedCount === 2
+            ? [0, 1]
+            : [0]
+          : blockedCount === 2
+          ? [1, 2]
+          : [2];
+
+      for (let i = 0; i < ev.slots.length; i++) {
+        const active = i < blocked.length;
+        ev.slots[i].visible = active;
+        if (active) {
+          const lx = CONFIG.LANES[blocked[i]];
+          ev.slots[i].position.x = lx;
+          ev.allBoxes[i].x = lx;
+          ev.boxes.push(ev.allBoxes[i]);
+        }
+      }
+
+      const treeAnim = ev.animParts[0];
+      treeAnim.side = side;
+      treeAnim.targetAngle = side * (Math.PI / 2 - 0.14);
+      treeAnim.pivot.position.set(side * 4.2, 0, 0);
+      treeAnim.branch.position.set(-side * 0.5, 3.1, 0);
+      treeAnim.branch.rotation.z = side * 0.65;
+    } else if (type === 'collapsing_tunnel' || type === 'fog_attack') {
+      const { blocked, safe } = this._pickBlockedLanes(2);
+      ev.safeIndicator.position.x = CONFIG.LANES[safe[0]];
+      for (let i = 0; i < ev.slots.length; i++) {
+        const lx = CONFIG.LANES[blocked[i]];
+        ev.slots[i].position.x = lx;
+        ev.allBoxes[i].x = lx;
+        ev.boxes.push(ev.allBoxes[i]);
+      }
+    } else {
+      // broken_bridge & ghost_hands span fixed lanes
+      ev.boxes.push(ev.allBoxes[0]);
+    }
+
+    this.scene.add(ev.group);
+    this.activeEvents.push(ev);
+
+    this.lastPosture = ev.posture;
     this.onGhostSummon(type, EVENT_LABELS[type] || 'Danger Ahead!');
+  }
+
+  _releaseEvent(ev) {
+    this.scene.remove(ev.group);
+    const pool = this.poolByType.get(ev.type);
+    if (pool) {
+      pool.push(ev);
+    }
   }
 
   _animateEvent(ev, dt, speed) {
@@ -859,10 +960,10 @@ export class ObstacleManager {
         }
       }
 
-      // Safely remove from scene once behind camera
+      // Safely remove from scene and return to pool once behind camera
       if (evZ > 12) {
-        this.scene.remove(ev.group);
         this.activeEvents.splice(i, 1);
+        this._releaseEvent(ev);
       }
     }
   }
@@ -870,7 +971,7 @@ export class ObstacleManager {
   reset() {
     while (this.activeEvents.length > 0) {
       const ev = this.activeEvents.pop();
-      this.scene.remove(ev.group);
+      this._releaseEvent(ev);
     }
     this.distanceSinceLastSpawn = 0;
     this.nextSpawnDistance = 20;

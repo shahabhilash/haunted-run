@@ -68,6 +68,9 @@ export class HauntedScene {
     this._setupSkyBackdrop();
     this.environment = new ProceduralEnvironment(this.scene);
     this._setupAtmosphericParticles();
+    this.activeDustCount = this.maxDustCount;
+    this.activeEmberCount = this.maxEmberCount;
+    this.activeSmokeCount = this.maxSmokeCount;
     this.setGraphicsQuality(this.graphicsLevel);
   }
 
@@ -266,18 +269,13 @@ export class HauntedScene {
       }
     }
 
-    this.dustPoints.geometry.setDrawRange(
-      0,
-      Math.max(20, Math.floor(this.maxDustCount * preset.particleScale))
-    );
-    this.emberPoints.geometry.setDrawRange(
-      0,
-      Math.max(12, Math.floor(this.maxEmberCount * preset.particleScale))
-    );
-    this.smokePoints.geometry.setDrawRange(
-      0,
-      Math.max(8, Math.floor(this.maxSmokeCount * preset.particleScale))
-    );
+    this.activeDustCount = Math.max(20, Math.floor(this.maxDustCount * preset.particleScale));
+    this.activeEmberCount = Math.max(12, Math.floor(this.maxEmberCount * preset.particleScale));
+    this.activeSmokeCount = Math.max(8, Math.floor(this.maxSmokeCount * preset.particleScale));
+
+    this.dustPoints.geometry.setDrawRange(0, this.activeDustCount);
+    this.emberPoints.geometry.setDrawRange(0, this.activeEmberCount);
+    this.smokePoints.geometry.setDrawRange(0, this.activeSmokeCount);
 
     if (!preset.cameraFovEffects && this.camera.fov !== CONFIG.CAMERA.FOV) {
       this.camera.fov = CONFIG.CAMERA.FOV;
@@ -401,11 +399,12 @@ export class HauntedScene {
       );
     }
 
-    // Drift dust motes through moonlight
+    // Drift dust motes through moonlight (only update active drawRange count)
     const dustAttr = this.dustPoints.geometry.getAttribute('position');
     const dustArr = dustAttr.array;
+    const dustLimit = this.activeDustCount * 3;
     const moteScroll = isPlaying ? speed * 0.65 : 0.4;
-    for (let i = 0; i < dustArr.length; i += 3) {
+    for (let i = 0; i < dustLimit; i += 3) {
       dustArr[i] += Math.sin(this.elapsed + i) * 0.12 * dt;
       dustArr[i + 1] += Math.cos(this.elapsed * 0.8 + i) * 0.08 * dt;
       dustArr[i + 2] += moteScroll * dt;
@@ -419,7 +418,8 @@ export class HauntedScene {
     // Rise & swirl fire embers
     const emberAttr = this.emberPoints.geometry.getAttribute('position');
     const emberArr = emberAttr.array;
-    for (let i = 0; i < emberArr.length; i += 3) {
+    const emberLimit = this.activeEmberCount * 3;
+    for (let i = 0; i < emberLimit; i += 3) {
       emberArr[i] += Math.sin(this.elapsed * 3.1 + i) * 0.35 * dt;
       emberArr[i + 1] += (0.85 + (i % 3) * 0.2) * dt;
       emberArr[i + 2] += (isPlaying ? speed * 0.85 : 0.2) * dt;
@@ -434,7 +434,8 @@ export class HauntedScene {
     // Low smoke & ground fog wisps
     const smokeAttr = this.smokePoints.geometry.getAttribute('position');
     const smokeArr = smokeAttr.array;
-    for (let i = 0; i < smokeArr.length; i += 3) {
+    const smokeLimit = this.activeSmokeCount * 3;
+    for (let i = 0; i < smokeLimit; i += 3) {
       smokeArr[i] += Math.cos(this.elapsed * 0.9 + i) * 0.28 * dt;
       smokeArr[i + 2] += (isPlaying ? speed * 0.72 : 0.35) * dt;
       if (smokeArr[i + 2] > 6) {

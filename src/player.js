@@ -118,7 +118,6 @@ export class Player {
     this.scarfTail = new THREE.Mesh(tailGeo, scarfMat);
     this.scarfTail.position.set(0.08, 1.38, 0.2);
     this.scarfTail.rotation.x = 0.3;
-    this.scarfTail.castShadow = true;
     this.rig.add(this.scarfTail);
 
     // Head + hood
@@ -134,7 +133,6 @@ export class Player {
     const hood = new THREE.Mesh(hoodGeo, coatMat);
     hood.rotation.x = -0.35;
     hood.position.set(0, 0.03, 0.02);
-    hood.castShadow = true;
     this.headGroup.add(hood);
 
     this.rig.add(this.headGroup);
@@ -198,7 +196,6 @@ export class Player {
     leftLegMesh.castShadow = true;
     const leftBoot = new THREE.Mesh(bootGeo, bootMat);
     leftBoot.position.set(0, -0.68, -0.04);
-    leftBoot.castShadow = true;
     this.leftLeg.add(leftLegMesh, leftBoot);
     this.rig.add(this.leftLeg);
 
@@ -209,7 +206,6 @@ export class Player {
     rightLegMesh.castShadow = true;
     const rightBoot = new THREE.Mesh(bootGeo, bootMat);
     rightBoot.position.set(0, -0.68, -0.04);
-    rightBoot.castShadow = true;
     this.rightLeg.add(rightLegMesh, rightBoot);
     this.rig.add(this.rightLeg);
 

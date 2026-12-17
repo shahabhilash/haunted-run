@@ -470,7 +470,6 @@ export class ProceduralEnvironment {
     for (const side of [-1, 1]) {
       const curb = new THREE.Mesh(this.shared.curbGeo, this.shared.curbMat);
       curb.position.set(side * curbX, 0.12, 0);
-      curb.castShadow = true;
       curb.receiveShadow = true;
       group.add(curb);
     }
@@ -481,7 +480,6 @@ export class ProceduralEnvironment {
 
     const plinth = new THREE.Mesh(this.shared.plinthGeo, mat);
     plinth.position.y = 0.25;
-    plinth.castShadow = true;
     plinth.receiveShadow = true;
     p.add(plinth);
 
