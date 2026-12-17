@@ -104,6 +104,23 @@ export const CONFIG = {
   },
   DEFAULT_GRAPHICS: 'medium',
 
+  // Run modes (strictly in-memory)
+  GAME_MODES: {
+    standard: {
+      id: 'standard',
+      label: 'Standard',
+      speedScale: 1.0,
+      pressureScale: 1.0,
+    },
+    nightmare: {
+      id: 'nightmare',
+      label: 'Nightmare',
+      speedScale: 1.18,
+      pressureScale: 1.32,
+    },
+  },
+  DEFAULT_MODE: 'standard',
+
   // Supernatural Ghost Antagonist & Chase-Pressure System
   GHOST: {
     MIN_CHASE_Z: 1.15,
@@ -119,15 +136,15 @@ export const CONFIG = {
     LATERAL_OFFSET: 1.05,
   },
 
-  // Camera framing
+  // Camera framing (clear third-person perspective with unobstructed runner & track ahead)
   CAMERA: {
-    FOV: 58,
+    FOV: 60,
     NEAR: 0.1,
     FAR: 180,
-    MENU_POS: { x: 2.9, y: 2.5, z: 5.4 },
-    MENU_LOOK_AT: { x: -0.3, y: 1.4, z: -6.0 },
-    PLAY_POS: { x: 0, y: 4.1, z: 7.2 },
-    PLAY_LOOK_AT: { x: 0, y: 1.4, z: -9.5 },
+    MENU_POS: { x: 3.1, y: 2.65, z: 6.2 },
+    MENU_LOOK_AT: { x: -0.45, y: 1.45, z: -7.5 },
+    PLAY_POS: { x: 0, y: 4.75, z: 8.8 },
+    PLAY_LOOK_AT: { x: 0, y: 1.35, z: -12.5 },
     TRANSITION_SPEED: 4.2,
   },
 

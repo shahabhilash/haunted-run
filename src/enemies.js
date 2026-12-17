@@ -26,7 +26,7 @@ export const ENEMY_ROSTER = {
   phantom: {
     id: 'phantom',
     name: 'The Phantom',
-    unlockDistance: 90,
+    unlockDistance: 115,
     biomes: null,
     preferredBiomes: ['haunted_forest', 'dead_village', 'haunted_palace'],
     warningLabel: 'The Phantom Shifting Lanes — Watch Its Path!',
@@ -36,7 +36,7 @@ export const ENEMY_ROSTER = {
   screamer: {
     id: 'screamer',
     name: 'The Screamer',
-    unlockDistance: 145,
+    unlockDistance: 185,
     biomes: null,
     preferredBiomes: ['dead_village', 'haunted_forest', 'haunted_palace'],
     warningLabel: 'Banshee Presence Nearby!',
@@ -46,7 +46,7 @@ export const ENEMY_ROSTER = {
   brute: {
     id: 'brute',
     name: 'The Brute',
-    unlockDistance: 205,
+    unlockDistance: 255,
     biomes: ['cursed_temple', 'forbidden_cave', 'haunted_palace'],
     preferredBiomes: ['cursed_temple', 'forbidden_cave', 'haunted_palace'],
     warningLabel: 'The Brute Blocking Road — Switch Lanes!',
@@ -56,7 +56,7 @@ export const ENEMY_ROSTER = {
   shadow_twins: {
     id: 'shadow_twins',
     name: 'The Shadow Twins',
-    unlockDistance: 270,
+    unlockDistance: 330,
     biomes: ['haunted_palace', 'cursed_temple', 'dead_village'],
     preferredBiomes: ['haunted_palace', 'cursed_temple', 'dead_village'],
     warningLabel: 'Shadow Twins Ahead — Take the Lit Lane!',
@@ -247,9 +247,9 @@ export class EnemyManager {
       twinsTetherGeo: this._track(new THREE.CylinderGeometry(0.035, 0.035, 1.0, 5)),
       eyeGeo: this._track(new THREE.SphereGeometry(0.055, 6, 6)),
 
-      // Boss health indicator (Brute)
-      hpBarBgGeo: this._track(new THREE.PlaneGeometry(1.42, 0.18)),
-      hpBarFillGeo: this._track(new THREE.PlaneGeometry(1.3, 0.1)),
+      // Compact boss health indicator (Brute)
+      hpBarBgGeo: this._track(new THREE.PlaneGeometry(0.96, 0.09)),
+      hpBarFillGeo: this._track(new THREE.PlaneGeometry(0.9, 0.05)),
       hpBarBgMat: this._track(
         new THREE.MeshBasicMaterial({
           color: 0x16070d,
@@ -755,10 +755,14 @@ export class EnemyManager {
     if (!isPlaying || speed <= 0) return;
 
     this.distanceSinceSpawn += speed * dt;
-    if (this.distanceSinceSpawn >= this.nextSpawnDistance) {
+    // Limit to one active ghost encounter at a time for clean readability
+    if (
+      this.activeEnemies.length === 0 &&
+      this.distanceSinceSpawn >= this.nextSpawnDistance
+    ) {
       const spawnZ = -Math.max(60, speed * 4.0);
       const blockedByObstacle = hasObstacleNearZ
-        ? hasObstacleNearZ(spawnZ, 13)
+        ? hasObstacleNearZ(spawnZ, 15)
         : false;
 
       if (!blockedByObstacle) {
@@ -766,8 +770,8 @@ export class EnemyManager {
         if (chosenId) {
           this._spawnEnemy(chosenId, speed);
           this.distanceSinceSpawn = 0;
-          const difficulty = THREE.MathUtils.clamp(totalDistance / 450, 0, 1);
-          this.nextSpawnDistance = THREE.MathUtils.lerp(42, 26, difficulty);
+          const difficulty = THREE.MathUtils.clamp(totalDistance / 520, 0, 1);
+          this.nextSpawnDistance = THREE.MathUtils.lerp(48, 32, difficulty);
         }
       } else {
         // Delay slightly to maintain fair separation from nearby obstacles
@@ -872,7 +876,7 @@ export class EnemyManager {
         if (enemy.id === 'brute' && enemy.parts.hpFill) {
           const ratio = enemy.hp / enemy.maxHp;
           enemy.parts.hpFill.scale.x = Math.max(0.001, ratio);
-          enemy.parts.hpFill.position.x = -0.65 * (1 - ratio);
+          enemy.parts.hpFill.position.x = -0.45 * (1 - ratio);
           if (enemy.hp <= 0) {
             enemy.parts.hpBarGroup.visible = false;
           }

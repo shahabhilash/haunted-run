@@ -32,6 +32,7 @@ export class Game {
 
     // Purely in-memory state (never persisted)
     this.state = 'loading';
+    this.gameMode = CONFIG.DEFAULT_MODE;
     this.rafId = null;
     this.lastTime = 0;
     this.touchStartX = null;
@@ -270,7 +271,9 @@ export class Game {
    * Resets all temporary in-memory progression metrics (never saved).
    */
   _resetRunStats() {
-    this.currentSpeed = CONFIG.RUN_SPEED;
+    const modeCfg =
+      CONFIG.GAME_MODES[this.gameMode] || CONFIG.GAME_MODES.standard;
+    this.currentSpeed = CONFIG.RUN_SPEED * modeCfg.speedScale;
     this.distance = 0;
     this.score = 0;
     this.coins = 0;
@@ -481,6 +484,16 @@ export class Game {
     return this.hauntedScene.graphicsLevel;
   }
 
+  setGameMode(modeId) {
+    const cfg = CONFIG.GAME_MODES[modeId] || CONFIG.GAME_MODES.standard;
+    this.gameMode = cfg.id;
+    return this.gameMode;
+  }
+
+  getGameMode() {
+    return this.gameMode;
+  }
+
   _handleResize() {
     const width = window.innerWidth;
     const height = window.innerHeight;
@@ -649,10 +662,18 @@ export class Game {
     }
 
     if (isPlaying && !isCatchSequence) {
+      const modeCfg =
+        CONFIG.GAME_MODES[this.gameMode] || CONFIG.GAME_MODES.standard;
       this.currentSpeed = Math.min(
-        CONFIG.MAX_RUN_SPEED,
-        this.currentSpeed + CONFIG.SPEED_RAMP_PER_SEC * dt
+        CONFIG.MAX_RUN_SPEED * modeCfg.speedScale,
+        this.currentSpeed + CONFIG.SPEED_RAMP_PER_SEC * modeCfg.speedScale * dt
       );
+      if (modeCfg.pressureScale > 1 && this.ghost.aiState !== 'caught') {
+        this.ghost.pressure = Math.min(
+          0.98,
+          this.ghost.pressure + 0.008 * (modeCfg.pressureScale - 1) * dt
+        );
+      }
       const effectiveSpeed =
         this.currentSpeed +
         (this.boostTimer > 0 ? CONFIG.PROGRESSION.BOOST_SPEED_BONUS : 0);
@@ -865,21 +886,29 @@ export class Game {
     this.hauntedScene.render();
 
     const distortion = this.hauntedScene.graphicsPreset.postDistortion
-      ? Math.max(
-          this.ghost.distortionIntensity,
-          this.enemies.scareIntensity,
-          this.hitFlash * 0.9,
-          this.chaseSequenceTimer > 0 ? 0.35 : 0
+      ? Math.min(
+          0.42,
+          Math.max(
+            this.enemies.scareIntensity * 0.55,
+            this.hitFlash * 0.45
+          )
         )
       : 0;
 
+    const dangerActive =
+      this.ghost.pressure >= 0.46 ||
+      this.ghost.aiState === 'lunging' ||
+      this.ghost.aiState === 'reappearing' ||
+      this.chaseSequenceTimer > 0;
+
     this.onHudUpdate({
       pressure: this.ghost.pressure,
+      dangerActive,
       terrorIntensity: Math.max(
-        this.ghost.terrorIntensity,
-        this.enemies.scareIntensity * 0.7,
-        this.hitFlash * 0.85,
-        this.chaseSequenceTimer > 0 ? 0.45 : 0
+        this.ghost.terrorIntensity * 0.8,
+        this.enemies.scareIntensity * 0.55,
+        this.hitFlash * 0.75,
+        this.chaseSequenceTimer > 0 ? 0.38 : 0
       ),
       distortionIntensity: distortion,
       aiState: this.ghost.aiState,
@@ -905,6 +934,7 @@ export class Game {
       biomeName: this.currentBiomeName,
       activeRoute: this.obstacles.activeRoute,
       graphicsLevel: this.hauntedScene.graphicsLevel,
+      gameMode: this.gameMode,
     });
 
     if (isCatchSequence && this.ghost.stateTimer <= 0) {

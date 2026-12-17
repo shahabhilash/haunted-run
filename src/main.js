@@ -13,37 +13,28 @@ const caughtSummary = document.getElementById('caught-summary');
 const finalScoreEl = document.getElementById('final-score');
 const finalDistanceEl = document.getElementById('final-distance');
 const finalCoinsEl = document.getElementById('final-coins');
-const finalChapterEl = document.getElementById('final-chapter');
+const finalBanishedEl = document.getElementById('final-banished');
 const terrorVignette = document.getElementById('terror-vignette');
 const distortionOverlay = document.getElementById('supernatural-distortion');
 const banishFlashEl = document.getElementById('banish-flash');
-const dreadFill = document.getElementById('dread-fill');
-const dreadStatus = document.getElementById('dread-status');
+const dangerIndicator = document.getElementById('danger-indicator');
+const dangerLabel = document.getElementById('danger-label');
 const hudDistance = document.getElementById('hud-distance');
-const hudScore = document.getElementById('hud-score');
-const hudCombo = document.getElementById('hud-combo');
-const hudCoins = document.getElementById('hud-coins');
 const ammoPill = document.getElementById('ammo-pill');
 const hudAmmo = document.getElementById('hud-ammo');
 const shootBtn = document.getElementById('shoot-btn');
 const shootBtnAmmo = document.getElementById('shoot-btn-ammo');
-const biomeBadge = document.getElementById('biome-badge');
-const routePill = document.getElementById('route-pill');
-const routeName = document.getElementById('route-name');
-const shieldPill = document.getElementById('shield-pill');
-const shieldTime = document.getElementById('shield-time');
-const boostPill = document.getElementById('boost-pill');
-const boostTime = document.getElementById('boost-time');
-const eventAlertEl = document.getElementById('event-alert');
 const startBtn = document.getElementById('start-btn');
+const modeButtons = Array.from(document.querySelectorAll('.mode-btn'));
 const menuSoundBtn = document.getElementById('menu-sound-btn');
+const menuMixerBtn = document.getElementById('menu-mixer-btn');
+const menuMixerDrawer = document.getElementById('menu-mixer-drawer');
+const menuGfxBtn = document.getElementById('menu-gfx-btn');
 const pauseBtn = document.getElementById('pause-btn');
 const resumeBtn = document.getElementById('resume-btn');
 const pauseSoundBtn = document.getElementById('pause-sound-btn');
 const pauseRestartBtn = document.getElementById('pause-restart-btn');
 const pauseMenuBtn = document.getElementById('pause-menu-btn');
-const hudGfxBtn = document.getElementById('hud-gfx-btn');
-const gfxButtons = Array.from(document.querySelectorAll('.gfx-btn'));
 const volumeSliders = Array.from(document.querySelectorAll('.vol-slider'));
 const retryBtn = document.getElementById('retry-btn');
 const caughtMenuBtn = document.getElementById('caught-menu-btn');
@@ -66,7 +57,7 @@ function updateUIForState(state) {
     terrorVignette.style.opacity = '0';
     distortionOverlay.style.opacity = '0';
     banishFlashEl.style.opacity = '0';
-    eventAlertEl.classList.remove('visible');
+    dangerIndicator.classList.remove('visible');
   }
 }
 
@@ -89,95 +80,62 @@ function syncVolumeSliders(volumes) {
 }
 
 function syncGraphicsUI(level) {
-  for (const btn of gfxButtons) {
-    btn.classList.toggle('active', btn.dataset.gfx === level);
-  }
   const shortLabel = level === 'low' ? 'Low' : level === 'high' ? 'High' : 'Med';
-  hudGfxBtn.textContent = `GFX: ${shortLabel}`;
+  menuGfxBtn.textContent = `Quality: ${shortLabel}`;
+}
+
+function syncModeUI(modeId) {
+  for (const btn of modeButtons) {
+    btn.classList.toggle('active', btn.dataset.mode === modeId);
+  }
 }
 
 function updateHud({
   pressure,
+  dangerActive = false,
   terrorIntensity,
   distortionIntensity = 0,
   aiState,
   distance,
   score,
   coins,
-  multiplier,
-  chapter,
-  nearMisses,
-  dodged,
-  shieldTimer,
-  boostTimer,
-  eventAlert,
   ammo = 0,
   ammoEmptyFlash = 0,
   banishFlash = 0,
   defeatedGhosts = 0,
-  biomeName,
-  activeRoute,
+  dodged = 0,
+  nearMisses = 0,
 }) {
-  const pct = Math.round(pressure * 100);
-  dreadFill.style.width = `${pct}%`;
   terrorVignette.style.opacity = terrorIntensity.toFixed(3);
   distortionOverlay.style.opacity = distortionIntensity.toFixed(3);
   banishFlashEl.style.opacity = banishFlash.toFixed(3);
+
   hudDistance.textContent = String(Math.floor(distance));
-  hudScore.textContent = score.toLocaleString();
-  hudCombo.textContent = `${multiplier}x`;
-  hudCoins.textContent = String(coins);
   hudAmmo.textContent = String(ammo);
   shootBtnAmmo.textContent = String(ammo);
   ammoPill.classList.toggle('low', ammo > 0 && ammo <= 2);
   ammoPill.classList.toggle('empty', ammo <= 0 || ammoEmptyFlash > 0);
   shootBtn.classList.toggle('empty', ammo <= 0 || ammoEmptyFlash > 0);
 
-  if (biomeName) {
-    biomeBadge.textContent = `Ch ${chapter} \u2022 ${biomeName}`;
+  // Minimal danger indicator shown only when the ghost closes in
+  dangerIndicator.classList.toggle('visible', Boolean(dangerActive));
+  if (dangerActive) {
+    if (aiState === 'lunging' || aiState === 'caught') {
+      dangerLabel.textContent = 'BEHIND YOU';
+    } else if (aiState === 'reappearing') {
+      dangerLabel.textContent = 'MANIFESTING';
+    } else if (pressure >= 0.72) {
+      dangerLabel.textContent = 'CLOSING IN';
+    } else {
+      dangerLabel.textContent = 'DANGER';
+    }
   }
 
-  routePill.classList.toggle('active', Boolean(activeRoute));
-  if (activeRoute) {
-    routeName.textContent = activeRoute.toUpperCase();
-  }
-
-  shieldPill.classList.toggle('active', shieldTimer > 0);
-  if (shieldTimer > 0) {
-    shieldTime.textContent = `${shieldTimer.toFixed(1)}s`;
-  }
-
-  boostPill.classList.toggle('active', boostTimer > 0);
-  if (boostTimer > 0) {
-    boostTime.textContent = `${boostTimer.toFixed(1)}s`;
-  }
-
-  if (eventAlert) {
-    eventAlertEl.textContent = eventAlert;
-    eventAlertEl.classList.add('visible');
-  } else {
-    eventAlertEl.classList.remove('visible');
-  }
-
-  finalScoreEl.textContent = score.toLocaleString();
   finalDistanceEl.textContent = `${Math.floor(distance)}m`;
+  finalScoreEl.textContent = score.toLocaleString();
+  finalBanishedEl.textContent = String(defeatedGhosts);
   finalCoinsEl.textContent = String(coins);
-  finalChapterEl.textContent = String(chapter);
-  caughtSummary.textContent = `${dodged} hazards dodged \u2022 ${defeatedGhosts} ghosts banished \u2022 ${nearMisses} near misses`;
-
-  if (aiState === 'hidden' || aiState === 'vanishing') {
-    dreadStatus.textContent = 'Vanished...';
-  } else if (aiState === 'lunging' || aiState === 'caught') {
-    dreadStatus.textContent = 'BEHIND YOU!';
-  } else if (aiState === 'reappearing') {
-    dreadStatus.textContent = 'Manifesting!';
-  } else if (pressure >= 0.72) {
-    dreadStatus.textContent = 'Closing In';
-  } else if (pressure >= 0.42) {
-    dreadStatus.textContent = 'Hunting';
-  } else {
-    dreadStatus.textContent = 'Stalking';
-  }
+  caughtSummary.textContent = `${dodged} dodged \u2022 ${nearMisses} near misses`;
 }
 
 function setLoadingProgress(percent, message) {
@@ -189,16 +147,16 @@ function bootstrap() {
   let game = null;
 
   try {
-    setLoadingProgress(25, 'Summoning the moonlit mist...');
+    setLoadingProgress(30, 'Summoning the night...');
     game = new Game(canvas, {
       onStateChange: updateUIForState,
       onHudUpdate: updateHud,
     });
 
-    setLoadingProgress(65, 'Carving the three haunted lanes...');
+    setLoadingProgress(70, 'Lighting the path...');
     game.init();
 
-    setLoadingProgress(100, 'Lighting the lantern...');
+    setLoadingProgress(100, 'Ready');
   } catch (err) {
     console.error('Failed to initialize THE HAUNTED RUN:', err);
     loadingScreen.classList.add('hidden');
@@ -207,12 +165,39 @@ function bootstrap() {
     return;
   }
 
+  for (const btn of modeButtons) {
+    btn.addEventListener('click', () => {
+      const mode = btn.dataset.mode || 'standard';
+      game.setGameMode(mode);
+      syncModeUI(mode);
+    });
+  }
+
   startBtn.addEventListener('click', () => {
     game.startRun();
   });
 
   menuSoundBtn.addEventListener('click', () => {
     syncSoundUI(game.toggleMute());
+  });
+
+  menuMixerBtn.addEventListener('click', () => {
+    const isHidden = menuMixerDrawer.hasAttribute('hidden');
+    if (isHidden) {
+      menuMixerDrawer.removeAttribute('hidden');
+      menuMixerBtn.setAttribute('aria-expanded', 'true');
+    } else {
+      menuMixerDrawer.setAttribute('hidden', '');
+      menuMixerBtn.setAttribute('aria-expanded', 'false');
+    }
+  });
+
+  menuGfxBtn.addEventListener('click', () => {
+    const order = ['low', 'medium', 'high'];
+    const current = game.getGraphicsQuality();
+    const next = order[(order.indexOf(current) + 1) % order.length];
+    game.setGraphicsQuality(next);
+    syncGraphicsUI(next);
   });
 
   pauseBtn.addEventListener('click', () => {
@@ -271,6 +256,8 @@ function bootstrap() {
 
   syncSoundUI(game.isMuted());
   syncVolumeSliders(game.getVolumes());
+  syncGraphicsUI(game.getGraphicsQuality());
+  syncModeUI(game.getGameMode());
 
   for (const slider of volumeSliders) {
     slider.addEventListener('input', () => {
@@ -283,35 +270,9 @@ function bootstrap() {
     });
   }
 
-  for (const btn of gfxButtons) {
-    btn.addEventListener('click', () => {
-      const level = btn.dataset.gfx || 'medium';
-      game.setGraphicsQuality(level);
-      syncGraphicsUI(level);
-    });
-  }
-
-  hudGfxBtn.addEventListener('click', () => {
-    const order = ['low', 'medium', 'high'];
-    const current = game.getGraphicsQuality();
-    const next = order[(order.indexOf(current) + 1) % order.length];
-    game.setGraphicsQuality(next);
-    syncGraphicsUI(next);
-  });
-
-  syncGraphicsUI(game.getGraphicsQuality());
-
-  // Allow the initial WebGL frame and progress bar to settle before revealing menu
   requestAnimationFrame(() => {
-    setTimeout(() => {
-      loadingScreen.classList.add('hidden');
-      loadingScreen.setAttribute('aria-hidden', 'true');
-      game.setMenuReady();
-    }, 350);
-  });
-
-  window.addEventListener('beforeunload', () => {
-    game.dispose();
+    loadingScreen.classList.add('hidden');
+    game.setMenuReady();
   });
 }
 

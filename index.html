@@ -26,29 +26,32 @@
       <!-- Main Menu -->
       <section id="main-menu" class="overlay" aria-hidden="true">
         <div class="menu-panel">
-          <p class="menu-eyebrow">3D Horror Endless Runner</p>
+          <p class="menu-eyebrow">Endless Horror</p>
           <h1 class="game-title">The Haunted Run</h1>
-          <p class="menu-subtitle">
-            Hold your lantern close and keep to the moonlit stone road.
-            The fog never sleeps.
-          </p>
+          <p class="menu-subtitle">Outrun the dark. Banish what stalks the mist.</p>
+
+          <div class="mode-selector" role="group" aria-label="Game Mode">
+            <button class="mode-btn active" data-mode="standard" type="button">Standard</button>
+            <button class="mode-btn" data-mode="nightmare" type="button">Nightmare</button>
+          </div>
+
           <button id="start-btn" class="btn-primary" type="button">
             Start Run
           </button>
-          <div class="menu-settings-row">
-            <div class="gfx-selector" role="group" aria-label="Graphics Quality">
-              <span class="gfx-label">Graphics</span>
-              <div class="gfx-buttons">
-                <button class="gfx-btn" data-gfx="low" type="button">Low</button>
-                <button class="gfx-btn active" data-gfx="medium" type="button">Medium</button>
-                <button class="gfx-btn" data-gfx="high" type="button">High</button>
-              </div>
-            </div>
-            <button id="menu-sound-btn" class="btn-sound" type="button" aria-pressed="false">
+
+          <div class="menu-utility-row">
+            <button id="menu-sound-btn" class="btn-util" type="button" aria-pressed="false">
               Sound: On
             </button>
+            <button id="menu-mixer-btn" class="btn-util" type="button" aria-expanded="false">
+              Mixer
+            </button>
+            <button id="menu-gfx-btn" class="btn-util" type="button" title="Cycle Graphics Quality">
+              Quality: Med
+            </button>
           </div>
-          <div class="audio-mixer" role="group" aria-label="Audio Volume Controls">
+
+          <div id="menu-mixer-drawer" class="audio-mixer" role="group" aria-label="Audio Volume Controls" hidden>
             <label class="mixer-row">
               <span>Master</span>
               <input class="vol-slider" data-vol="master" type="range" min="0" max="100" value="85" aria-label="Master Volume" />
@@ -62,84 +65,52 @@
               <input class="vol-slider" data-vol="sfx" type="range" min="0" max="100" value="88" aria-label="Effects Volume" />
             </label>
           </div>
+
           <p class="controls-hint">
-            Desktop: A/D or Arrows &bull; Space/W/Up Jump &bull; S/Down Slide &bull; E/F Shoot<br />
-            Mobile: Swipe Left / Right / Up / Down &bull; Tap Shoot Button
+            Move: A / D / Swipe &bull; Jump / Slide: Space / S &bull; Shoot: E
           </p>
         </div>
       </section>
 
-      <!-- Atmospheric Terror Edge Vignette, Supernatural Distortion & Banish Flash -->
+      <!-- Subtle Horror Vignette & Flash Feedback -->
       <div id="terror-vignette" aria-hidden="true"></div>
       <div id="supernatural-distortion" aria-hidden="true"></div>
       <div id="banish-flash" aria-hidden="true"></div>
 
-      <!-- Minimal HUD -->
+      <!-- Clean Minimalist HUD -->
       <div id="hud" class="overlay" aria-hidden="true">
         <div class="hud-top-bar">
-          <div class="dread-meter" aria-label="Chase Pressure">
-            <div class="dread-label-row">
-              <span class="dread-title">Entity Proximity</span>
-              <span id="dread-status">Stalking</span>
-            </div>
-            <div class="dread-track">
-              <div id="dread-fill"></div>
-            </div>
-          </div>
-          <div class="hud-right-group">
-            <div id="biome-badge" class="biome-badge">Ch 1 &bull; Cursed Temple</div>
-            <div class="stat-pill" aria-label="Score">
-              <span class="stat-label">Score</span>
-              <span id="hud-score">0</span>
-              <span id="hud-combo" class="combo-tag">1x</span>
-            </div>
-            <div class="stat-pill coin-pill" aria-label="Coins">
-              <span class="coin-dot" aria-hidden="true"></span>
-              <span id="hud-coins">0</span>
-            </div>
-            <div id="ammo-pill" class="stat-pill ammo-pill" aria-label="Spirit Ammo">
-              <span class="ammo-orb" aria-hidden="true"></span>
-              <span id="hud-ammo">4</span><span class="ammo-cap">/10</span>
-            </div>
-            <div class="distance-pill" aria-label="Distance Run">
+          <div class="hud-left-group">
+            <div class="hud-distance" aria-label="Distance">
               <span id="hud-distance">0</span><span class="unit">m</span>
             </div>
-            <button id="hud-gfx-btn" class="btn-hud" type="button" title="Cycle Graphics Quality">
-              GFX: Med
-            </button>
-            <button id="pause-btn" class="btn-hud" type="button" aria-label="Pause Game">
-              Pause
-            </button>
+            <div id="ammo-pill" class="hud-ammo" aria-label="Ammunition">
+              <span class="ammo-dot" aria-hidden="true"></span>
+              <span id="hud-ammo">4</span>
+            </div>
           </div>
+
+          <div id="danger-indicator" class="danger-indicator" aria-live="polite">
+            <span class="danger-dot" aria-hidden="true"></span>
+            <span id="danger-label">DANGER</span>
+          </div>
+
+          <button id="pause-btn" class="btn-pause" type="button" aria-label="Pause Game">
+            Pause
+          </button>
         </div>
-        <div id="powerup-bar" class="powerup-bar" aria-live="polite">
-          <div id="route-pill" class="powerup-pill route-pill">
-            Route: <span id="route-name">Center</span>
-          </div>
-          <div id="shield-pill" class="powerup-pill shield-pill">
-            Shield <span id="shield-time">0s</span>
-          </div>
-          <div id="boost-pill" class="powerup-pill boost-pill">
-            Boost <span id="boost-time">0s</span>
-          </div>
-        </div>
-        <div id="event-alert" class="event-alert" aria-live="polite"></div>
-        <button id="shoot-btn" class="shoot-btn" type="button" aria-label="Shoot Spirit Bolt">
-          <span class="shoot-btn-icon" aria-hidden="true">&#10022;</span>
-          <span class="shoot-btn-label">Shoot</span>
+
+        <button id="shoot-btn" class="shoot-btn" type="button" aria-label="Shoot">
+          <span class="shoot-btn-label">Fire</span>
           <span id="shoot-btn-ammo" class="shoot-btn-ammo">4</span>
         </button>
-        <p id="mobile-hud-hint" class="mobile-hud-hint">
-          Swipe Left / Right to Switch Lanes &bull; Up to Jump &bull; Down to Slide &bull; Tap Shoot
-        </p>
       </div>
 
       <!-- Pause Overlay -->
       <section id="pause-screen" class="overlay" aria-hidden="true">
         <div class="menu-panel pause-panel">
-          <p class="menu-eyebrow">Run Paused</p>
-          <h2 class="game-title">Catch Your Breath</h2>
-          <p class="menu-subtitle">The entity waits just beyond the lantern light.</p>
+          <p class="menu-eyebrow">Paused</p>
+          <h2 class="game-title">Take Cover</h2>
           <button id="resume-btn" class="btn-primary" type="button">Resume</button>
           <button id="pause-sound-btn" class="btn-secondary" type="button">Sound: On</button>
           <div class="audio-mixer pause-mixer" role="group" aria-label="Audio Volume Controls">
@@ -161,32 +132,30 @@
         </div>
       </section>
 
-      <!-- Game Over / Caught Overlay -->
+      <!-- Game Over Overlay -->
       <section id="caught-screen" class="overlay" aria-hidden="true">
         <div class="menu-panel caught-panel">
-          <p class="menu-eyebrow">The Entity Caught You</p>
+          <p class="menu-eyebrow">Caught</p>
           <h2 class="game-title">Game Over</h2>
           <div class="gameover-stats">
-            <div class="gameover-stat">
-              <span class="stat-label">Final Score</span>
-              <strong id="final-score">0</strong>
-            </div>
             <div class="gameover-stat">
               <span class="stat-label">Distance</span>
               <strong id="final-distance">0m</strong>
             </div>
             <div class="gameover-stat">
+              <span class="stat-label">Score</span>
+              <strong id="final-score">0</strong>
+            </div>
+            <div class="gameover-stat">
+              <span class="stat-label">Banished</span>
+              <strong id="final-banished">0</strong>
+            </div>
+            <div class="gameover-stat">
               <span class="stat-label">Coins</span>
               <strong id="final-coins">0</strong>
             </div>
-            <div class="gameover-stat">
-              <span class="stat-label">Chapter</span>
-              <strong id="final-chapter">1</strong>
-            </div>
           </div>
-          <p id="caught-summary" class="menu-subtitle">
-            Every stumble draws it closer. Keep your footing and outrun the dark.
-          </p>
+          <p id="caught-summary" class="menu-subtitle"></p>
           <button id="retry-btn" class="btn-primary" type="button">
             Restart
           </button>
@@ -196,13 +165,11 @@
         </div>
       </section>
 
-      <!-- WebGL Error Screen -->
+      <!-- Error Fallback -->
       <div id="error-screen" class="overlay" aria-hidden="true">
         <div class="menu-panel">
-          <h2 class="game-title">WebGL Unavailable</h2>
-          <p class="menu-subtitle">
-            Your browser or device could not initialize a 3D WebGL context.
-          </p>
+          <h2 class="game-title">Render Error</h2>
+          <p class="menu-subtitle">Unable to initialize the 3D WebGL scene.</p>
         </div>
       </div>
     </div>

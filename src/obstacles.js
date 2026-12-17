@@ -1273,9 +1273,12 @@ export class ObstacleManager {
     this.distanceSinceLastSpawn += speed * dt;
     this.distanceSinceBranch += speed * dt;
 
-    if (this.distanceSinceLastSpawn >= this.nextSpawnDistance) {
+    if (
+      this.activeEvents.length < 2 &&
+      this.distanceSinceLastSpawn >= this.nextSpawnDistance
+    ) {
       const spawnZ = -Math.max(66, speed * 4.4);
-      const blockedByEnemy = hasEnemyNearZ ? hasEnemyNearZ(spawnZ, 12) : false;
+      const blockedByEnemy = hasEnemyNearZ ? hasEnemyNearZ(spawnZ, 15) : false;
 
       if (blockedByEnemy) {
         this.distanceSinceLastSpawn = this.nextSpawnDistance - 6;
@@ -1295,11 +1298,11 @@ export class ObstacleManager {
         this._spawnEvent(nextType, difficulty, speed);
         this.distanceSinceLastSpawn = 0;
 
-        const reactionSeconds = THREE.MathUtils.lerp(2.4, 1.45, difficulty);
+        const reactionSeconds = THREE.MathUtils.lerp(2.75, 1.85, difficulty);
         const postureBonus =
-          this.lastPosture === 'jump' || this.lastPosture === 'slide' ? 4.5 : 0;
+          this.lastPosture === 'jump' || this.lastPosture === 'slide' ? 5.0 : 0;
         this.nextSpawnDistance = Math.max(
-          22,
+          28,
           speed * reactionSeconds + postureBonus
         );
       }

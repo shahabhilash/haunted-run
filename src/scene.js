@@ -194,8 +194,8 @@ export class HauntedScene {
   }
 
   _setupAtmosphericParticles() {
-    // 1. Moonlit dust motes
-    this.maxDustCount = 160;
+    // 1. Subtle moonlit dust motes (kept sparse to preserve clear track visibility)
+    this.maxDustCount = 90;
     const dustPos = new Float32Array(this.maxDustCount * 3);
     for (let i = 0; i < this.maxDustCount; i++) {
       dustPos[i * 3] = (Math.random() - 0.5) * 22;
@@ -208,19 +208,19 @@ export class HauntedScene {
     const dustMat = this._track(
       new THREE.PointsMaterial({
         color: 0x99b3e6,
-        size: 0.08,
+        size: 0.075,
         transparent: true,
-        opacity: 0.45,
+        opacity: 0.3,
       })
     );
     this.dustPoints = new THREE.Points(dustGeo, dustMat);
     this.scene.add(this.dustPoints);
 
-    // 2. Rising fire embers (for torches, burning houses, fire walls)
-    this.maxEmberCount = 70;
+    // 2. Rising fire embers
+    this.maxEmberCount = 48;
     const emberPos = new Float32Array(this.maxEmberCount * 3);
     for (let i = 0; i < this.maxEmberCount; i++) {
-      emberPos[i * 3] = (Math.random() > 0.5 ? 1 : -1) * (4.2 + Math.random() * 4.5);
+      emberPos[i * 3] = (Math.random() > 0.5 ? 1 : -1) * (4.4 + Math.random() * 4.2);
       emberPos[i * 3 + 1] = 0.3 + Math.random() * 4.5;
       emberPos[i * 3 + 2] = 4 - Math.random() * 52;
     }
@@ -229,16 +229,16 @@ export class HauntedScene {
     const emberMat = this._track(
       new THREE.PointsMaterial({
         color: 0xff8d3b,
-        size: 0.11,
+        size: 0.1,
         transparent: true,
-        opacity: 0.72,
+        opacity: 0.58,
       })
     );
     this.emberPoints = new THREE.Points(emberGeo, emberMat);
     this.scene.add(this.emberPoints);
 
-    // 3. Low drifting smoke / mist wisps
-    this.maxSmokeCount = 48;
+    // 3. Light low mist wisps
+    this.maxSmokeCount = 28;
     const smokePos = new Float32Array(this.maxSmokeCount * 3);
     for (let i = 0; i < this.maxSmokeCount; i++) {
       smokePos[i * 3] = (Math.random() - 0.5) * 16;
@@ -250,17 +250,17 @@ export class HauntedScene {
     const smokeMat = this._track(
       new THREE.PointsMaterial({
         color: 0x3b4459,
-        size: 0.65,
+        size: 0.55,
         transparent: true,
-        opacity: 0.18,
+        opacity: 0.1,
         depthWrite: false,
       })
     );
     this.smokePoints = new THREE.Points(smokeGeo, smokeMat);
     this.scene.add(this.smokePoints);
 
-    // 4. Falling jungle/temple leaves
-    this.maxLeafCount = 55;
+    // 4. Falling foliage leaves
+    this.maxLeafCount = 32;
     const leafPos = new Float32Array(this.maxLeafCount * 3);
     for (let i = 0; i < this.maxLeafCount; i++) {
       leafPos[i * 3] = (Math.random() - 0.5) * 20;
@@ -272,9 +272,9 @@ export class HauntedScene {
     const leafMat = this._track(
       new THREE.PointsMaterial({
         color: 0x5c8c58,
-        size: 0.16,
+        size: 0.15,
         transparent: true,
-        opacity: 0.72,
+        opacity: 0.55,
       })
     );
     this.leafPoints = new THREE.Points(leafGeo, leafMat);
@@ -360,10 +360,10 @@ export class HauntedScene {
     this.scene.background.lerp(this._targetBg, blend);
     this.scene.fog.color.lerp(this._targetFog, blend);
 
-    // Distance-based fog thickening + subtle chase pressure compression
-    const distFogBoost = THREE.MathUtils.clamp(distanceRun / 900, 0, 0.0055);
+    // Distance-based fog thickening (gentle so hazards remain crisp)
+    const distFogBoost = THREE.MathUtils.clamp(distanceRun / 1100, 0, 0.004);
     const targetFogDensity =
-      biome.fogDensity + distFogBoost + chaseFactor * 0.0035;
+      biome.fogDensity + distFogBoost + chaseFactor * 0.002;
     this.scene.fog.density = THREE.MathUtils.lerp(
       this.scene.fog.density,
       targetFogDensity,
@@ -552,19 +552,19 @@ export class HauntedScene {
 
     // Subtle camera micro-tremor during ghost lunges or curb stumbles
     if (isPlaying && shakeIntensity > 0.005) {
-      const mag = shakeIntensity * 0.12;
+      const mag = shakeIntensity * 0.075;
       this.camera.position.x += Math.sin(this.elapsed * 53) * mag;
       this.camera.position.y += Math.cos(this.elapsed * 61) * mag * 0.7;
     }
 
-    // Smooth camera FOV dynamics (boost rush / caught dread zoom)
+    // Consistent third-person FOV dynamics (gentle boost feedback only)
     if (this.graphicsPreset.cameraFovEffects) {
       const targetFov = !isPlaying
         ? CONFIG.CAMERA.FOV
         : fx.isCatchSequence
-        ? 54.5
+        ? 57
         : fx.boostActive
-        ? 65
+        ? 63
         : CONFIG.CAMERA.FOV;
       if (Math.abs(this.camera.fov - targetFov) > 0.05) {
         this.camera.fov = THREE.MathUtils.lerp(
