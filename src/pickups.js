@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CONFIG } from './config.js';
 
 /**
- * Pooled collectible coins and temporary power-ups (Shield & Speed Boost).
+ * Pooled collectible coins, ammo orbs, and temporary power-ups (Shield & Speed Boost).
  * Strictly in-memory; never persists state across sessions.
  */
 export class PickupManager {
@@ -10,18 +10,21 @@ export class PickupManager {
    * @param {THREE.Scene} scene
    * @param {{
    *   onCoin?: () => void,
+   *   onAmmo?: (amount: number) => void,
    *   onPowerUp?: (kind: 'shield' | 'boost') => void
    * }} [callbacks]
    */
   constructor(scene, callbacks = {}) {
     this.scene = scene;
     this.onCoin = callbacks.onCoin || (() => {});
+    this.onAmmo = callbacks.onAmmo || (() => {});
     this.onPowerUp = callbacks.onPowerUp || (() => {});
 
     this.disposables = [];
     this.activeItems = [];
     this.pool = {
       coin: [],
+      ammo: [],
       shield: [],
       boost: [],
     };
@@ -29,6 +32,8 @@ export class PickupManager {
     this.elapsed = 0;
     this.distanceSinceCoinWave = 0;
     this.nextCoinWaveDist = 16;
+    this.distanceSinceAmmo = 0;
+    this.nextAmmoDist = 22;
     this.distanceSincePowerUp = 0;
     this.nextPowerUpDist = 48;
 
@@ -82,6 +87,17 @@ export class PickupManager {
           metalness: 0.3,
         })
       ),
+
+      ammoCoreGeo: this._track(new THREE.OctahedronGeometry(0.32, 0)),
+      ammoRingGeo: this._track(new THREE.TorusGeometry(0.46, 0.045, 8, 16)),
+      ammoMat: this._track(
+        new THREE.MeshStandardMaterial({
+          color: 0xd8f8ff,
+          emissive: 0x38d8ff,
+          emissiveIntensity: 2.4,
+          roughness: 0.15,
+        })
+      ),
     };
   }
 
@@ -92,6 +108,11 @@ export class PickupManager {
       const coin = new THREE.Mesh(this.shared.coinGeo, this.shared.coinMat);
       coin.rotation.x = Math.PI / 2;
       group.add(coin);
+    } else if (kind === 'ammo') {
+      const core = new THREE.Mesh(this.shared.ammoCoreGeo, this.shared.ammoMat);
+      const ring = new THREE.Mesh(this.shared.ammoRingGeo, this.shared.ammoMat);
+      ring.rotation.x = Math.PI / 3;
+      group.add(core, ring);
     } else if (kind === 'shield') {
       const core = new THREE.Mesh(this.shared.shieldCoreGeo, this.shared.shieldMat);
       const ring = new THREE.Mesh(this.shared.shieldRingGeo, this.shared.shieldMat);
@@ -118,6 +139,9 @@ export class PickupManager {
   _warmUpPools() {
     for (let i = 0; i < 24; i++) {
       this.pool.coin.push(this._createItemMesh('coin'));
+    }
+    for (let i = 0; i < 8; i++) {
+      this.pool.ammo.push(this._createItemMesh('ammo'));
     }
     for (let i = 0; i < 4; i++) {
       this.pool.shield.push(this._createItemMesh('shield'));
@@ -188,6 +212,22 @@ export class PickupManager {
       }
     }
 
+    // Periodic supernatural ammo pickups (balanced & frequent enough for tactical combat)
+    this.distanceSinceAmmo += speed * dt;
+    if (this.distanceSinceAmmo >= this.nextAmmoDist) {
+      this.distanceSinceAmmo = 0;
+      this.nextAmmoDist = 22 + Math.random() * 12;
+
+      const safeLanes = getSafeLanesAtZ
+        ? getSafeLanesAtZ(spawnZ - 1.5)
+        : [0, 1, 2];
+      if (safeLanes.length > 0) {
+        const chosenLane =
+          safeLanes[Math.floor(Math.random() * safeLanes.length)];
+        this._spawnPowerUp('ammo', chosenLane, spawnZ - 1.5);
+      }
+    }
+
     // Periodic power-ups (Shield or Speed Boost)
     this.distanceSincePowerUp += speed * dt;
     if (this.distanceSincePowerUp >= this.nextPowerUpDist) {
@@ -224,6 +264,8 @@ export class PickupManager {
           item.collected = true;
           if (item.kind === 'coin') {
             this.onCoin();
+          } else if (item.kind === 'ammo') {
+            this.onAmmo(CONFIG.COMBAT.AMMO_PICKUP_AMOUNT);
           } else {
             this.onPowerUp(item.kind);
           }
@@ -247,6 +289,8 @@ export class PickupManager {
     }
     this.distanceSinceCoinWave = 0;
     this.nextCoinWaveDist = 14;
+    this.distanceSinceAmmo = 0;
+    this.nextAmmoDist = 22;
     this.distanceSincePowerUp = 0;
     this.nextPowerUpDist = 42;
   }

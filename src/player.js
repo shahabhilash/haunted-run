@@ -26,6 +26,7 @@ export class Player {
     this.slideBufferTimer = 0;
     this.landingTimer = 0;
     this.stumbleTimer = 0;
+    this.shootTimer = 0;
     this.distanceRun = 0;
 
     // Reusable collision box to avoid per-frame allocations
@@ -280,6 +281,10 @@ export class Player {
     this.stumbleTimer = 0.35;
   }
 
+  triggerShoot() {
+    this.shootTimer = 0.22;
+  }
+
   _startJump() {
     this.isGrounded = false;
     this.isJumping = true;
@@ -344,6 +349,7 @@ export class Player {
     this.slideBufferTimer = 0;
     this.landingTimer = 0;
     this.stumbleTimer = 0;
+    this.shootTimer = 0;
     this.distanceRun = 0;
     this.animTime = 0;
   }
@@ -393,6 +399,7 @@ export class Player {
       if (this.slideBufferTimer > 0) this.slideBufferTimer = Math.max(0, this.slideBufferTimer - dt);
       if (this.landingTimer > 0) this.landingTimer = Math.max(0, this.landingTimer - dt);
       if (this.stumbleTimer > 0) this.stumbleTimer = Math.max(0, this.stumbleTimer - dt);
+      if (this.shootTimer > 0) this.shootTimer = Math.max(0, this.shootTimer - dt);
 
       // Vertical physics (gravity + landing)
       if (!this.isGrounded) {
@@ -482,7 +489,9 @@ export class Player {
     this.leftLeg.rotation.x = THREE.MathUtils.lerp(this.leftLeg.rotation.x, legSwing, blend);
     this.rightLeg.rotation.x = THREE.MathUtils.lerp(this.rightLeg.rotation.x, -legSwing, blend);
 
-    this.leftArm.rotation.x = THREE.MathUtils.lerp(this.leftArm.rotation.x, -legSwing * 0.85, blend);
+    const targetLeftArm =
+      this.shootTimer > 0 ? 1.45 : -legSwing * 0.85;
+    this.leftArm.rotation.x = THREE.MathUtils.lerp(this.leftArm.rotation.x, targetLeftArm, blend);
     this.rightArm.rotation.x = THREE.MathUtils.lerp(
       this.rightArm.rotation.x,
       0.65 + Math.sin(stride) * 0.16,

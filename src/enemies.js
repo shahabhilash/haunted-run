@@ -21,6 +21,7 @@ export const ENEMY_ROSTER = {
     preferredBiomes: ['cursed_temple', 'haunted_forest', 'forbidden_cave'],
     warningLabel: 'The Crawler Ahead — Jump or Dodge!',
     severity: 0.34,
+    maxHp: 1,
   },
   phantom: {
     id: 'phantom',
@@ -30,6 +31,7 @@ export const ENEMY_ROSTER = {
     preferredBiomes: ['haunted_forest', 'dead_village', 'haunted_palace'],
     warningLabel: 'The Phantom Shifting Lanes — Watch Its Path!',
     severity: 0.38,
+    maxHp: 2,
   },
   screamer: {
     id: 'screamer',
@@ -39,6 +41,7 @@ export const ENEMY_ROSTER = {
     preferredBiomes: ['dead_village', 'haunted_forest', 'haunted_palace'],
     warningLabel: 'Banshee Presence Nearby!',
     severity: 0.08, // Visual/audio scare & minor Hunter rattle, never blocks lanes
+    maxHp: 1,
   },
   brute: {
     id: 'brute',
@@ -48,6 +51,7 @@ export const ENEMY_ROSTER = {
     preferredBiomes: ['cursed_temple', 'forbidden_cave', 'haunted_palace'],
     warningLabel: 'The Brute Blocking Road — Switch Lanes!',
     severity: 0.46,
+    maxHp: 3,
   },
   shadow_twins: {
     id: 'shadow_twins',
@@ -57,6 +61,7 @@ export const ENEMY_ROSTER = {
     preferredBiomes: ['haunted_palace', 'cursed_temple', 'dead_village'],
     warningLabel: 'Shadow Twins Ahead — Take the Lit Lane!',
     severity: 0.42,
+    maxHp: 2,
   },
 };
 
@@ -241,6 +246,22 @@ export class EnemyManager {
       twinsEyeMat: this._track(new THREE.MeshBasicMaterial({ color: 0xd946ff })),
       twinsTetherGeo: this._track(new THREE.CylinderGeometry(0.035, 0.035, 1.0, 5)),
       eyeGeo: this._track(new THREE.SphereGeometry(0.055, 6, 6)),
+
+      // Boss health indicator (Brute)
+      hpBarBgGeo: this._track(new THREE.PlaneGeometry(1.42, 0.18)),
+      hpBarFillGeo: this._track(new THREE.PlaneGeometry(1.3, 0.1)),
+      hpBarBgMat: this._track(
+        new THREE.MeshBasicMaterial({
+          color: 0x16070d,
+          side: THREE.DoubleSide,
+        })
+      ),
+      hpBarFillMat: this._track(
+        new THREE.MeshBasicMaterial({
+          color: 0xff3b52,
+          side: THREE.DoubleSide,
+        })
+      ),
     };
   }
 
@@ -384,10 +405,27 @@ export class EnemyManager {
       rig.add(armL, armR);
 
       group.add(rig);
+
+      const hpBarGroup = new THREE.Group();
+      hpBarGroup.position.set(0, 3.65, 0);
+      const hpBg = new THREE.Mesh(
+        this.shared.hpBarBgGeo,
+        this.shared.hpBarBgMat
+      );
+      const hpFill = new THREE.Mesh(
+        this.shared.hpBarFillGeo,
+        this.shared.hpBarFillMat
+      );
+      hpFill.position.z = 0.01;
+      hpBarGroup.add(hpBg, hpFill);
+      group.add(hpBarGroup);
+
       parts.rig = rig;
       parts.armL = armL;
       parts.armR = armR;
       parts.slamDone = false;
+      parts.hpBarGroup = hpBarGroup;
+      parts.hpFill = hpFill;
       boxes.push({ x: 0, halfW: 0.85, minY: 0, maxY: 2.9, halfD: 0.65 });
     } else if (id === 'screamer') {
       const rig = new THREE.Group();
@@ -413,7 +451,8 @@ export class EnemyManager {
       parts.rig = rig;
       parts.jaw = jaw;
       parts.screamTriggered = false;
-      // Screamer perches on road shoulder (never blocks running lanes)
+      // Screamer perches on road shoulder (non-blocking to player body, shootable near road edge)
+      boxes.push({ x: 0, halfW: 0.72, minY: 0.2, maxY: 2.35, halfD: 0.65, shootOnly: true });
     } else if (id === 'shadow_twins') {
       const safeStrip = new THREE.Mesh(
         this.shared.safeStripGeo,
@@ -460,15 +499,23 @@ export class EnemyManager {
       group.add(tether);
 
       parts.twins = twins;
+      parts.twinHp = [1, 1];
       parts.safeStrip = safeStrip;
       parts.tether = tether;
     }
 
+    const maxHp = ENEMY_ROSTER[id].maxHp || 1;
     return {
       id,
       group,
       parts,
       boxes,
+      maxHp,
+      hp: maxHp,
+      hitFlashTimer: 0,
+      dissolving: false,
+      dissolveTimer: 0,
+      phaseVanishTimer: 0,
       hit: false,
       dodged: false,
       warned: false,
@@ -504,9 +551,20 @@ export class EnemyManager {
 
     const spawnZ = -Math.max(60, speed * 4.0);
     enemy.group.position.set(0, 0, spawnZ);
+    enemy.group.scale.set(1, 1, 1);
+    enemy.group.rotation.set(0, 0, 0);
+    enemy.group.visible = true;
+    enemy.hp = enemy.maxHp;
+    enemy.hitFlashTimer = 0;
+    enemy.dissolving = false;
+    enemy.dissolveTimer = 0;
+    enemy.phaseVanishTimer = 0;
     enemy.hit = false;
     enemy.dodged = false;
     enemy.warned = false;
+    for (const box of enemy.boxes) {
+      box.disabled = false;
+    }
 
     if (id === 'crawler') {
       const laneIdx = Math.floor(Math.random() * 3);
@@ -523,7 +581,9 @@ export class EnemyManager {
       const endX = CONFIG.LANES[endIdx];
       enemy.parts.startX = startX;
       enemy.parts.endX = endX;
+      enemy.parts.rig.visible = true;
       enemy.parts.rig.position.set(startX, 0, 0);
+      enemy.parts.warn.visible = true;
       enemy.parts.warn.position.set(endX, 0.03, 0);
       enemy.boxes[0].x = endX;
     } else if (id === 'brute') {
@@ -533,6 +593,9 @@ export class EnemyManager {
       enemy.parts.slamDone = false;
       enemy.parts.armL.rotation.x = 0;
       enemy.parts.armR.rotation.x = 0;
+      enemy.parts.hpBarGroup.visible = true;
+      enemy.parts.hpFill.scale.x = 1;
+      enemy.parts.hpFill.position.x = 0;
       enemy.boxes[0].x = lx;
     } else if (id === 'screamer') {
       const side = Math.random() < 0.5 ? -1 : 1;
@@ -540,6 +603,7 @@ export class EnemyManager {
       enemy.parts.rig.rotation.y = -side * 0.65;
       enemy.parts.jaw.position.y = 1.98;
       enemy.parts.screamTriggered = false;
+      enemy.boxes[0].x = side * 3.4;
     } else if (id === 'shadow_twins') {
       const indices = [0, 1, 2];
       const safeIdx = Math.floor(Math.random() * 3);
@@ -547,10 +611,14 @@ export class EnemyManager {
       enemy.parts.safeStrip.position.x = CONFIG.LANES[safeIdx];
       const x0 = CONFIG.LANES[blocked[0]];
       const x1 = CONFIG.LANES[blocked[1]];
+      enemy.parts.twinHp = [1, 1];
+      enemy.parts.twins[0].visible = true;
+      enemy.parts.twins[1].visible = true;
       enemy.parts.twins[0].position.set(x0, 0, 0);
       enemy.parts.twins[1].position.set(x1, 0, 0);
       enemy.boxes[0].x = x0;
       enemy.boxes[1].x = x1;
+      enemy.parts.tether.visible = true;
       enemy.parts.tether.position.x = (x0 + x1) * 0.5;
       enemy.parts.tether.scale.y = Math.abs(x1 - x0);
     }
@@ -583,6 +651,31 @@ export class EnemyManager {
   }
 
   _animateEnemy(enemy, dt, speed) {
+    if (enemy.dissolving) {
+      enemy.dissolveTimer += dt;
+      const p = Math.min(1, enemy.dissolveTimer / 0.38);
+      const s = Math.max(0.01, 1 - p);
+      enemy.group.scale.setScalar(s);
+      enemy.group.rotation.y += dt * 10;
+      enemy.group.position.y += dt * 2.8;
+      return;
+    }
+
+    if (enemy.phaseVanishTimer > 0) {
+      enemy.phaseVanishTimer = Math.max(0, enemy.phaseVanishTimer - dt);
+      if (enemy.id === 'phantom') {
+        enemy.parts.rig.visible = enemy.phaseVanishTimer <= 0;
+      }
+    }
+
+    if (enemy.hitFlashTimer > 0) {
+      enemy.hitFlashTimer = Math.max(0, enemy.hitFlashTimer - dt);
+      const pulse = 1 + 0.14 * Math.sin(enemy.hitFlashTimer * 48);
+      enemy.group.scale.set(pulse, 1 / Math.sqrt(pulse), pulse);
+    } else {
+      enemy.group.scale.set(1, 1, 1);
+    }
+
     const z = enemy.group.position.z;
 
     if (enemy.id === 'crawler') {
@@ -687,10 +780,24 @@ export class EnemyManager {
       enemy.group.position.z += speed * dt;
       this._animateEnemy(enemy, dt, speed);
 
+      if (enemy.dissolving) {
+        if (enemy.dissolveTimer >= 0.38) {
+          this.activeEnemies.splice(i, 1);
+          this._releaseEnemy(enemy);
+        }
+        continue;
+      }
+
       const ez = enemy.group.position.z;
 
-      if (!enemy.hit && !isInvulnerable && enemy.boxes.length > 0) {
+      if (
+        !enemy.hit &&
+        !isInvulnerable &&
+        enemy.phaseVanishTimer <= 0 &&
+        enemy.boxes.length > 0
+      ) {
         for (const box of enemy.boxes) {
+          if (box.shootOnly || box.disabled) continue;
           const boxCenterZ = box.followMesh
             ? ez + box.followMesh.position.z
             : ez;
@@ -726,6 +833,101 @@ export class EnemyManager {
         this._releaseEnemy(enemy);
       }
     }
+  }
+
+  /**
+   * Checks whether an airborne supernatural projectile hits any active enemy ahead.
+   * Returns hit metadata (enemyId, defeated, vanished, isBoss, impact coords) or null.
+   */
+  checkProjectileHit(projBox) {
+    for (const enemy of this.activeEnemies) {
+      if (enemy.dissolving || enemy.phaseVanishTimer > 0) continue;
+      const ez = enemy.group.position.z;
+      if (ez > 1.2 || ez < -82) continue;
+
+      for (let b = 0; b < enemy.boxes.length; b++) {
+        const box = enemy.boxes[b];
+        if (box.disabled) continue;
+        const boxCenterZ = box.followMesh
+          ? ez + box.followMesh.position.z
+          : ez;
+
+        this._tempMin.set(
+          box.x - box.halfW,
+          box.minY,
+          boxCenterZ - box.halfD
+        );
+        this._tempMax.set(
+          box.x + box.halfW,
+          box.maxY,
+          boxCenterZ + box.halfD
+        );
+        this._tempBox.set(this._tempMin, this._tempMax);
+
+        if (!projBox.intersectsBox(this._tempBox)) continue;
+
+        enemy.hp = Math.max(0, enemy.hp - 1);
+        enemy.hitFlashTimer = 0.22;
+
+        if (enemy.id === 'brute' && enemy.parts.hpFill) {
+          const ratio = enemy.hp / enemy.maxHp;
+          enemy.parts.hpFill.scale.x = Math.max(0.001, ratio);
+          enemy.parts.hpFill.position.x = -0.65 * (1 - ratio);
+          if (enemy.hp <= 0) {
+            enemy.parts.hpBarGroup.visible = false;
+          }
+        }
+
+        if (enemy.id === 'shadow_twins') {
+          enemy.parts.twinHp[b] = 0;
+          enemy.parts.twins[b].visible = false;
+          box.disabled = true;
+          enemy.parts.tether.visible = false;
+        }
+
+        let vanished = false;
+        if (enemy.id === 'phantom' && enemy.hp > 0) {
+          // Temporarily vanish and flicker to a neighboring lane
+          enemy.phaseVanishTimer = 0.45;
+          vanished = true;
+          enemy.parts.rig.visible = false;
+          const others = CONFIG.LANES.filter(
+            (lx) => Math.abs(lx - enemy.parts.endX) > 0.5
+          );
+          if (others.length > 0) {
+            const nextX = others[Math.floor(Math.random() * others.length)];
+            enemy.parts.startX = nextX;
+            enemy.parts.endX = nextX;
+            enemy.parts.warn.position.x = nextX;
+            enemy.boxes[0].x = nextX;
+          }
+        }
+
+        const defeated = enemy.hp <= 0;
+        if (defeated) {
+          enemy.dissolving = true;
+          enemy.dissolveTimer = 0;
+          enemy.hit = true;
+          if (enemy.id === 'phantom' && enemy.parts.warn) {
+            enemy.parts.warn.visible = false;
+          }
+        }
+
+        return {
+          enemyId: enemy.id,
+          enemyName: ENEMY_ROSTER[enemy.id].name,
+          defeated,
+          vanished,
+          isBoss: enemy.id === 'brute',
+          remainingHp: enemy.hp,
+          maxHp: enemy.maxHp,
+          hitX: box.x,
+          hitY: (box.minY + box.maxY) * 0.55,
+          hitZ: boxCenterZ,
+        };
+      }
+    }
+    return null;
   }
 
   reset() {

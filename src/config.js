@@ -27,6 +27,19 @@ export const CONFIG = {
     CHASE_SEQUENCE_DURATION: 6.5,
   },
 
+  // Supernatural Projectile Combat & Limited Ammo (strictly in-memory)
+  COMBAT: {
+    INITIAL_AMMO: 4,
+    MAX_AMMO: 10,
+    AMMO_PICKUP_AMOUNT: 2,
+    PROJECTILE_SPEED: 52,
+    FIRE_COOLDOWN: 0.26,
+    PROJECTILE_MAX_Z: -76,
+    KILL_BONUS_BASE: 180,
+    BOSS_KILL_BONUS: 360,
+    BANISH_PRESSURE_RELIEF: 0.12,
+  },
+
   // Player movement & physics
   RUN_SPEED: 11.5,
   MAX_RUN_SPEED: 19.5,

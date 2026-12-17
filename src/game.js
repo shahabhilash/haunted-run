@@ -5,6 +5,7 @@ import { Ghost } from './ghost.js';
 import { ObstacleManager } from './obstacles.js';
 import { EnemyManager } from './enemies.js';
 import { PickupManager } from './pickups.js';
+import { ProjectileManager } from './projectiles.js';
 import { SoundEffects } from './audio.js';
 
 export class Game {
@@ -100,7 +101,23 @@ export class Game {
         }
         this.eventAlertTimer = 2.0;
       },
+      onAmmo: (amount) => {
+        const prev = this.ammo;
+        this.ammo = Math.min(this.maxAmmo, this.ammo + amount);
+        this.ammoEmptyFlash = 0;
+        this.audio.playAmmoPickup();
+        const gained = this.ammo - prev;
+        if (this.chaseSequenceTimer <= 0) {
+          this.eventAlert =
+            gained > 0
+              ? `+${gained} Spirit Rounds Loaded`
+              : 'Spirit Ammo Full!';
+          this.eventAlertTimer = 1.4;
+        }
+      },
     });
+
+    this.projectiles = new ProjectileManager(this.hauntedScene.scene);
 
     this.enemies = new EnemyManager(this.hauntedScene.scene, {
       onEnemyWarning: (_id, label) => {
@@ -248,9 +265,49 @@ export class Game {
     this.currentBiomeName = CONFIG.BIOMES[0].name;
     this.hitCooldownTimer = 0;
     this.hitFlash = 0;
+    this.ammo = CONFIG.COMBAT.INITIAL_AMMO;
+    this.maxAmmo = CONFIG.COMBAT.MAX_AMMO;
+    this.fireCooldownTimer = 0;
+    this.banishFlash = 0;
+    this.ammoEmptyFlash = 0;
+    this.defeatedGhosts = 0;
     this.eventAlert = null;
     this.eventAlertTimer = 0;
     this.caughtAudioPlayed = false;
+  }
+
+  /**
+   * Fires a supernatural energy bolt ahead along the player's current lane/position
+   * without interrupting running, jumping, sliding, or lane transitions.
+   */
+  shoot() {
+    if (this.state !== 'playing' || this.ghost.aiState === 'caught') {
+      return false;
+    }
+    if (this.fireCooldownTimer > 0) {
+      return false;
+    }
+    this.audio.unlock();
+
+    if (this.ammo <= 0) {
+      this.fireCooldownTimer = 0.2;
+      this.ammoEmptyFlash = 1.0;
+      this.audio.playAmmoEmpty();
+      this.eventAlert = 'Out of Ammo! Collect Energy Orbs';
+      this.eventAlertTimer = 1.5;
+      return false;
+    }
+
+    this.ammo -= 1;
+    this.fireCooldownTimer = CONFIG.COMBAT.FIRE_COOLDOWN;
+    this.player.triggerShoot();
+    this.audio.playShoot();
+    this.projectiles.fire(
+      this.player.group.position.x,
+      this.player.group.position.y + (this.player.isSliding ? 0.85 : 1.32),
+      -0.65
+    );
+    return true;
   }
 
   getMultiplier() {
@@ -290,6 +347,7 @@ export class Game {
     this.obstacles.reset();
     this.enemies.reset();
     this.pickups.reset();
+    this.projectiles.reset();
     this.onStateChange(this.state);
   }
 
@@ -306,6 +364,7 @@ export class Game {
     this.obstacles.reset();
     this.enemies.reset();
     this.pickups.reset();
+    this.projectiles.reset();
     this.hauntedScene.reset();
     this.state = 'playing';
     this.onStateChange(this.state);
@@ -353,6 +412,7 @@ export class Game {
     this.obstacles.reset();
     this.enemies.reset();
     this.pickups.reset();
+    this.projectiles.reset();
     this.hauntedScene.reset();
     this.onStateChange(this.state);
   }
@@ -398,6 +458,9 @@ export class Game {
         this.player.slide();
         this.audio.playSlide();
         this.ghost.registerCleanDodge(0.02);
+      } else if (code === 'KeyE' || code === 'KeyF') {
+        event.preventDefault();
+        this.shoot();
       } else if (code === 'Escape' || code === 'KeyP') {
         this.pauseRun();
       }
@@ -543,6 +606,15 @@ export class Game {
     if (this.hitFlash > 0) {
       this.hitFlash = Math.max(0, this.hitFlash - dt * 2.4);
     }
+    if (this.fireCooldownTimer > 0) {
+      this.fireCooldownTimer = Math.max(0, this.fireCooldownTimer - dt);
+    }
+    if (this.banishFlash > 0) {
+      this.banishFlash = Math.max(0, this.banishFlash - dt * 2.6);
+    }
+    if (this.ammoEmptyFlash > 0) {
+      this.ammoEmptyFlash = Math.max(0, this.ammoEmptyFlash - dt * 2.2);
+    }
     if (this.eventAlertTimer > 0) {
       this.eventAlertTimer = Math.max(0, this.eventAlertTimer - dt);
       if (this.eventAlertTimer === 0) {
@@ -643,6 +715,37 @@ export class Game {
       }
     );
 
+    this.projectiles.update(
+      dt,
+      isPlaying && !isCatchSequence,
+      this.enemies,
+      (hit) => {
+        if (hit.defeated) {
+          this.defeatedGhosts += 1;
+          this.combo += 1;
+          const baseBonus = hit.isBoss
+            ? CONFIG.COMBAT.BOSS_KILL_BONUS
+            : CONFIG.COMBAT.KILL_BONUS_BASE;
+          const bonus = baseBonus * this.getMultiplier();
+          this.score += bonus;
+          this.banishFlash = 1.0;
+          this.audio.playGhostDefeat();
+          this.ghost.registerCleanDodge(CONFIG.COMBAT.BANISH_PRESSURE_RELIEF);
+          this.eventAlert = `${hit.enemyName} Banished! +${bonus}`;
+          this.eventAlertTimer = 1.8;
+        } else {
+          this.audio.playEnemyHit();
+          if (hit.vanished) {
+            this.eventAlert = `${hit.enemyName} Phase-Shifted!`;
+            this.eventAlertTimer = 1.3;
+          } else if (hit.isBoss) {
+            this.eventAlert = `${hit.enemyName} Hit (${hit.remainingHp}/${hit.maxHp} HP)`;
+            this.eventAlertTimer = 1.1;
+          }
+        }
+      }
+    );
+
     this.ghost.update(dt, isPlaying, this.player.group.position);
 
     this.audio.updateContinuous(dt, {
@@ -715,6 +818,11 @@ export class Game {
       chaseActive: this.chaseSequenceTimer > 0,
       eventAlert: this.eventAlert,
       hitFlash: this.hitFlash,
+      ammo: this.ammo,
+      maxAmmo: this.maxAmmo,
+      ammoEmptyFlash: this.ammoEmptyFlash,
+      banishFlash: this.banishFlash,
+      defeatedGhosts: this.defeatedGhosts,
       biomeName: this.currentBiomeName,
       activeRoute: this.obstacles.activeRoute,
       graphicsLevel: this.hauntedScene.graphicsLevel,
@@ -745,6 +853,7 @@ export class Game {
     this.obstacles.dispose();
     this.enemies.dispose();
     this.pickups.dispose();
+    this.projectiles.dispose();
     this.hauntedScene.dispose();
     this.audio.dispose();
   }

@@ -49,15 +49,16 @@
             </button>
           </div>
           <p class="controls-hint">
-            Desktop: A/D or Arrows &bull; Space/W/Up Jump &bull; S/Down Slide<br />
-            Mobile: Swipe Left / Right / Up / Down
+            Desktop: A/D or Arrows &bull; Space/W/Up Jump &bull; S/Down Slide &bull; E/F Shoot<br />
+            Mobile: Swipe Left / Right / Up / Down &bull; Tap Shoot Button
           </p>
         </div>
       </section>
 
-      <!-- Atmospheric Terror Edge Vignette & Supernatural Distortion -->
+      <!-- Atmospheric Terror Edge Vignette, Supernatural Distortion & Banish Flash -->
       <div id="terror-vignette" aria-hidden="true"></div>
       <div id="supernatural-distortion" aria-hidden="true"></div>
+      <div id="banish-flash" aria-hidden="true"></div>
 
       <!-- Minimal HUD -->
       <div id="hud" class="overlay" aria-hidden="true">
@@ -82,6 +83,10 @@
               <span class="coin-dot" aria-hidden="true"></span>
               <span id="hud-coins">0</span>
             </div>
+            <div id="ammo-pill" class="stat-pill ammo-pill" aria-label="Spirit Ammo">
+              <span class="ammo-orb" aria-hidden="true"></span>
+              <span id="hud-ammo">4</span><span class="ammo-cap">/10</span>
+            </div>
             <div class="distance-pill" aria-label="Distance Run">
               <span id="hud-distance">0</span><span class="unit">m</span>
             </div>
@@ -105,8 +110,13 @@
           </div>
         </div>
         <div id="event-alert" class="event-alert" aria-live="polite"></div>
+        <button id="shoot-btn" class="shoot-btn" type="button" aria-label="Shoot Spirit Bolt">
+          <span class="shoot-btn-icon" aria-hidden="true">&#10022;</span>
+          <span class="shoot-btn-label">Shoot</span>
+          <span id="shoot-btn-ammo" class="shoot-btn-ammo">4</span>
+        </button>
         <p id="mobile-hud-hint" class="mobile-hud-hint">
-          Swipe Left / Right to Switch Lanes &bull; Up to Jump &bull; Down to Slide
+          Swipe Left / Right to Switch Lanes &bull; Up to Jump &bull; Down to Slide &bull; Tap Shoot
         </p>
       </div>
 

@@ -16,12 +16,17 @@ const finalCoinsEl = document.getElementById('final-coins');
 const finalChapterEl = document.getElementById('final-chapter');
 const terrorVignette = document.getElementById('terror-vignette');
 const distortionOverlay = document.getElementById('supernatural-distortion');
+const banishFlashEl = document.getElementById('banish-flash');
 const dreadFill = document.getElementById('dread-fill');
 const dreadStatus = document.getElementById('dread-status');
 const hudDistance = document.getElementById('hud-distance');
 const hudScore = document.getElementById('hud-score');
 const hudCombo = document.getElementById('hud-combo');
 const hudCoins = document.getElementById('hud-coins');
+const ammoPill = document.getElementById('ammo-pill');
+const hudAmmo = document.getElementById('hud-ammo');
+const shootBtn = document.getElementById('shoot-btn');
+const shootBtnAmmo = document.getElementById('shoot-btn-ammo');
 const biomeBadge = document.getElementById('biome-badge');
 const routePill = document.getElementById('route-pill');
 const routeName = document.getElementById('route-name');
@@ -59,6 +64,7 @@ function updateUIForState(state) {
   if (state !== 'playing') {
     terrorVignette.style.opacity = '0';
     distortionOverlay.style.opacity = '0';
+    banishFlashEl.style.opacity = '0';
     eventAlertEl.classList.remove('visible');
   }
 }
@@ -95,6 +101,10 @@ function updateHud({
   shieldTimer,
   boostTimer,
   eventAlert,
+  ammo = 0,
+  ammoEmptyFlash = 0,
+  banishFlash = 0,
+  defeatedGhosts = 0,
   biomeName,
   activeRoute,
 }) {
@@ -102,10 +112,16 @@ function updateHud({
   dreadFill.style.width = `${pct}%`;
   terrorVignette.style.opacity = terrorIntensity.toFixed(3);
   distortionOverlay.style.opacity = distortionIntensity.toFixed(3);
+  banishFlashEl.style.opacity = banishFlash.toFixed(3);
   hudDistance.textContent = String(Math.floor(distance));
   hudScore.textContent = score.toLocaleString();
   hudCombo.textContent = `${multiplier}x`;
   hudCoins.textContent = String(coins);
+  hudAmmo.textContent = String(ammo);
+  shootBtnAmmo.textContent = String(ammo);
+  ammoPill.classList.toggle('low', ammo > 0 && ammo <= 2);
+  ammoPill.classList.toggle('empty', ammo <= 0 || ammoEmptyFlash > 0);
+  shootBtn.classList.toggle('empty', ammo <= 0 || ammoEmptyFlash > 0);
 
   if (biomeName) {
     biomeBadge.textContent = `Ch ${chapter} \u2022 ${biomeName}`;
@@ -137,7 +153,7 @@ function updateHud({
   finalDistanceEl.textContent = `${Math.floor(distance)}m`;
   finalCoinsEl.textContent = String(coins);
   finalChapterEl.textContent = String(chapter);
-  caughtSummary.textContent = `${dodged} hazards dodged \u2022 ${nearMisses} near misses`;
+  caughtSummary.textContent = `${dodged} hazards dodged \u2022 ${defeatedGhosts} ghosts banished \u2022 ${nearMisses} near misses`;
 
   if (aiState === 'hidden' || aiState === 'vanishing') {
     dreadStatus.textContent = 'Vanished...';
@@ -191,6 +207,32 @@ function bootstrap() {
 
   pauseBtn.addEventListener('click', () => {
     game.pauseRun();
+  });
+
+  // Prevent mobile Shoot taps from leaking into canvas swipe handlers or firing twice
+  shootBtn.addEventListener(
+    'touchstart',
+    (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      game.shoot();
+    },
+    { passive: false }
+  );
+  shootBtn.addEventListener(
+    'touchmove',
+    (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    },
+    { passive: false }
+  );
+  shootBtn.addEventListener('touchend', (e) => {
+    e.stopPropagation();
+  });
+  shootBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    game.shoot();
   });
 
   resumeBtn.addEventListener('click', () => {

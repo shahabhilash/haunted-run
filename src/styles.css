@@ -312,6 +312,22 @@ body {
   transition: opacity 0.08s linear;
 }
 
+#banish-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 14;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(118, 244, 255, 0.08) 38%,
+    rgba(88, 232, 255, 0.42) 86%,
+    rgba(220, 252, 255, 0.72) 100%
+  );
+  mix-blend-mode: screen;
+  transition: opacity 0.08s linear;
+}
+
 /* Minimal In-Game HUD */
 #hud {
   z-index: 15;
@@ -435,6 +451,111 @@ body {
   border: 1px solid rgba(175, 200, 255, 0.45);
   background: rgba(16, 24, 42, 0.82);
   color: #d6e4ff;
+}
+
+.ammo-pill {
+  border: 1px solid rgba(98, 236, 255, 0.48);
+  color: #b8f7ff;
+  gap: 0.3rem;
+}
+
+.ammo-orb {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 35%, #ffffff, #45e2ff 70%, #1b88c9 100%);
+  box-shadow: 0 0 8px rgba(72, 232, 255, 0.85);
+}
+
+.ammo-cap {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.ammo-pill.low {
+  border-color: rgba(255, 180, 68, 0.65);
+  color: #ffd588;
+}
+
+.ammo-pill.empty {
+  border-color: rgba(255, 76, 92, 0.82);
+  background: rgba(64, 12, 20, 0.86);
+  color: #ff8c98;
+}
+
+.ammo-pill.empty .ammo-orb {
+  background: #6a2832;
+  box-shadow: none;
+}
+
+.shoot-btn {
+  position: fixed;
+  right: max(1.25rem, env(safe-area-inset-right));
+  bottom: max(2.2rem, env(safe-area-inset-bottom));
+  z-index: 22;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  width: 78px;
+  height: 78px;
+  border-radius: 999px;
+  border: 2px solid rgba(112, 240, 255, 0.75);
+  background: radial-gradient(
+    circle at 35% 30%,
+    rgba(64, 212, 245, 0.45),
+    rgba(12, 28, 48, 0.88) 72%
+  );
+  color: #eafcff;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1rem;
+  cursor: pointer;
+  box-shadow: 0 0 22px rgba(68, 226, 255, 0.35), inset 0 0 12px rgba(170, 248, 255, 0.25);
+  backdrop-filter: blur(6px);
+  transition: transform 0.08s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.shoot-btn:active {
+  transform: scale(0.92);
+  box-shadow: 0 0 30px rgba(112, 240, 255, 0.7);
+}
+
+.shoot-btn.empty {
+  border-color: rgba(255, 86, 102, 0.65);
+  background: radial-gradient(
+    circle at 35% 30%,
+    rgba(140, 28, 44, 0.42),
+    rgba(24, 12, 18, 0.86) 72%
+  );
+  color: #ffb8c0;
+  box-shadow: 0 0 12px rgba(255, 76, 92, 0.22);
+}
+
+.shoot-btn-icon {
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.shoot-btn-label {
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.shoot-btn-ammo {
+  font-size: 0.78rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #82f0ff;
+}
+
+.shoot-btn.empty .shoot-btn-ammo {
+  color: #ff8e9c;
 }
 
 .distance-pill {
