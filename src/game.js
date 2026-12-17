@@ -34,6 +34,7 @@ export class Game {
     // Purely in-memory state (never persisted)
     this.state = 'loading';
     this.gameMode = CONFIG.DEFAULT_MODE;
+    this.externalSuspended = false;
     this.rafId = null;
     this.lastTime = 0;
     this.touchStartX = null;
@@ -586,6 +587,24 @@ export class Game {
     return this.gameMode;
   }
 
+  /**
+   * Cleanly suspends Haunted Run's RAF loop & inputs while Nightmare Duel renders on the shared renderer.
+   */
+  setExternalModeActive(active) {
+    this.externalSuspended = Boolean(active);
+    if (this.externalSuspended) {
+      if (this.rafId !== null) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+      this.state = 'external';
+      this.onStateChange('external');
+    } else if (this.rafId === null) {
+      this.lastTime = performance.now();
+      this.rafId = requestAnimationFrame(this._tick);
+    }
+  }
+
   _handleResize() {
     const width = window.innerWidth;
     const height = window.innerHeight;
@@ -593,6 +612,7 @@ export class Game {
   }
 
   _handleKeyDown(event) {
+    if (this.externalSuspended) return;
     if (this.state === 'playing') {
       const code = event.code;
       if (
@@ -741,6 +761,7 @@ export class Game {
   }
 
   _loop(now) {
+    if (this.externalSuspended) return;
     const dt = Math.min((now - this.lastTime) / 1000, 0.05);
     this.lastTime = now;
 

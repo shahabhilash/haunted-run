@@ -661,6 +661,340 @@ body {
   pointer-events: auto;
 }
 
+/* Primary Mode & Boss Selection */
+.main-mode-selector {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.5rem;
+  margin-bottom: 0.65rem;
+}
+
+.main-mode-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.16rem;
+  padding: 0.65rem 0.72rem;
+  border-radius: 9px;
+  border: 1px solid var(--border-ash);
+  background: rgba(10, 10, 14, 0.75);
+  color: var(--text-grey);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+}
+
+.main-mode-btn.active {
+  border-color: rgba(224, 56, 69, 0.62);
+  background: rgba(98, 16, 22, 0.42);
+  color: var(--text-light);
+}
+
+.mode-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.mode-sub {
+  font-size: 0.66rem;
+  color: var(--text-grey);
+}
+
+.boss-selector {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-bottom: 0.75rem;
+  padding: 0.42rem 0.65rem;
+  border-radius: 9px;
+  border: 1px solid var(--border-ash);
+  background: rgba(9, 9, 12, 0.76);
+}
+
+.boss-selector[hidden],
+.mode-selector[hidden] {
+  display: none;
+}
+
+.boss-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-grey);
+}
+
+.boss-select {
+  flex: 1;
+  background: rgba(18, 18, 22, 0.95);
+  color: var(--text-light);
+  border: 1px solid var(--border-ash);
+  border-radius: 6px;
+  padding: 0.38rem 0.5rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Nightmare Duel Fighting HUD */
+#duel-hud {
+  z-index: 16;
+  justify-content: space-between;
+  align-items: stretch;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  padding: max(0.85rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+    max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+}
+
+#duel-hud.visible {
+  opacity: 1;
+  visibility: visible;
+}
+
+.duel-top-bar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: start;
+  gap: 0.75rem;
+}
+
+.duel-fighter-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+  max-width: 310px;
+}
+
+.duel-fighter-card.right {
+  justify-self: end;
+  width: 100%;
+  max-width: 310px;
+}
+
+.duel-bar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.duel-name {
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-light);
+}
+
+.round-dots {
+  display: inline-flex;
+  gap: 0.28rem;
+}
+
+.round-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(220, 220, 230, 0.35);
+  background: rgba(12, 12, 16, 0.75);
+}
+
+.round-dot.won {
+  background: var(--red-bright);
+  border-color: #ff8e96;
+  box-shadow: 0 0 8px rgba(224, 56, 69, 0.7);
+}
+
+.duel-hp-track {
+  height: 9px;
+  border-radius: 5px;
+  background: rgba(10, 10, 14, 0.8);
+  border: 1px solid var(--border-ash);
+  overflow: hidden;
+}
+
+.duel-hp-fill {
+  width: 100%;
+  height: 100%;
+  transition: width 0.1s linear;
+}
+
+.duel-hp-fill.player {
+  background: linear-gradient(90deg, #8e1c24, #d63a46);
+}
+
+.duel-hp-fill.enemy {
+  background: linear-gradient(90deg, #9a242c, #c43934);
+  margin-left: auto;
+}
+
+.duel-stam-track {
+  width: 78%;
+  height: 5px;
+  border-radius: 4px;
+  background: rgba(10, 10, 14, 0.75);
+  overflow: hidden;
+}
+
+.duel-stam-fill {
+  width: 100%;
+  height: 100%;
+  background: #cbb68a;
+  transition: width 0.08s linear;
+}
+
+.duel-center-clock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.duel-round-tag {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--text-grey);
+}
+
+.duel-timer {
+  font-size: 1.45rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-light);
+}
+
+.duel-pause {
+  padding: 0.24rem 0.52rem;
+  font-size: 0.64rem;
+}
+
+.duel-combo-badge {
+  align-self: flex-end;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #dfc99b;
+}
+
+.duel-banner {
+  align-self: center;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(1.8rem, 5vw, 2.8rem);
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #f2ece8;
+  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.92), 0 0 20px rgba(184, 35, 46, 0.45);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.duel-banner.visible {
+  opacity: 1;
+}
+
+.duel-mobile-pad {
+  display: none;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+@media (hover: none) and (pointer: coarse), (max-width: 900px) {
+  .duel-mobile-pad {
+    display: flex;
+  }
+}
+
+.duel-dpad {
+  pointer-events: auto;
+  display: grid;
+  grid-template-columns: repeat(3, 42px);
+  grid-template-rows: repeat(3, 42px);
+  gap: 4px;
+  touch-action: none;
+}
+
+.dpad-btn {
+  border-radius: 8px;
+  border: 1px solid var(--border-ash);
+  background: rgba(14, 14, 18, 0.74);
+  color: var(--text-light);
+  font-size: 0.9rem;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.dpad-btn.up { grid-column: 2; grid-row: 1; }
+.dpad-btn.left { grid-column: 1; grid-row: 2; }
+.dpad-btn.right { grid-column: 3; grid-row: 2; }
+.dpad-btn.down { grid-column: 2; grid-row: 3; }
+
+.duel-actions {
+  pointer-events: auto;
+  display: grid;
+  grid-template-columns: repeat(3, 56px);
+  gap: 6px;
+  touch-action: none;
+}
+
+.dact-btn {
+  height: 46px;
+  border-radius: 10px;
+  border: 1px solid var(--border-ash);
+  background: rgba(14, 14, 18, 0.78);
+  color: var(--text-light);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.dact-btn.primary {
+  border-color: rgba(224, 56, 69, 0.65);
+  background: rgba(108, 20, 26, 0.78);
+}
+
+.dact-btn.heavy {
+  border-color: rgba(184, 35, 46, 0.7);
+}
+
+.dact-btn.special {
+  grid-column: span 2;
+  border-color: rgba(223, 201, 155, 0.55);
+  color: #efe3c8;
+}
+
+.dact-btn.cooldown {
+  opacity: 0.48;
+}
+
+#duel-end-screen {
+  z-index: 25;
+  background: radial-gradient(
+    circle at 50% 45%,
+    rgba(24, 6, 10, 0.68) 0%,
+    rgba(6, 6, 8, 0.92) 78%
+  );
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+#duel-end-screen.visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
 @media (max-width: 640px) {
   #main-menu {
     align-items: center;

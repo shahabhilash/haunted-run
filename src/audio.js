@@ -1694,6 +1694,168 @@ export class SoundEffects {
     });
   }
 
+  /* ==================== NIGHTMARE DUEL COMBAT AUDIO ==================== */
+
+  playPunchImpact(pan = 0) {
+    if (!this._ready() || !this._canPlay('dpunch', 0.08, 2)) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(165, now);
+    osc.frequency.exponentialRampToValueAtTime(48, now + 0.11);
+    gain.gain.setValueAtTime(0.18, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+    osc.connect(gain);
+    this._connectSpatial(gain, { bus: 'sfx', pan, echo: 0.18 });
+    osc.start(now);
+    osc.stop(now + 0.13);
+  }
+
+  playKickImpact(pan = 0) {
+    if (!this._ready() || !this._canPlay('dkick', 0.09, 2)) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(125, now);
+    osc.frequency.exponentialRampToValueAtTime(34, now + 0.16);
+    gain.gain.setValueAtTime(0.24, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+    osc.connect(gain);
+    this._connectSpatial(gain, { bus: 'sfx', pan, echo: 0.22 });
+    osc.start(now);
+    osc.stop(now + 0.18);
+  }
+
+  playHeavyImpact(pan = 0) {
+    if (!this._ready() || !this._canPlay('dheavy', 0.12, 2)) return;
+    const now = this.ctx.currentTime;
+    this.playKickImpact(pan);
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.brownNoiseBuf;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(420, now);
+    filter.frequency.exponentialRampToValueAtTime(85, now + 0.24);
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.22, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+    src.connect(filter).connect(gain);
+    this._connectSpatial(gain, { bus: 'sfx', pan, echo: 0.28 });
+    src.start(now);
+    src.stop(now + 0.26);
+  }
+
+  playBlockClang(pan = 0) {
+    if (!this._ready() || !this._canPlay('dblock', 0.09, 2)) return;
+    const now = this.ctx.currentTime;
+    [420, 685].forEach((freq, idx) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = idx === 0 ? 'triangle' : 'square';
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.72, now + 0.14);
+      gain.gain.setValueAtTime(idx === 0 ? 0.12 : 0.04, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+      osc.connect(gain);
+      this._connectSpatial(gain, { bus: 'sfx', pan, echo: 0.25 });
+      osc.start(now);
+      osc.stop(now + 0.16);
+    });
+  }
+
+  playDodgeWhoosh(pan = 0) {
+    if (!this._ready() || !this._canPlay('ddodge', 0.14, 1)) return;
+    const now = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.pinkNoiseBuf;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(750, now);
+    filter.frequency.exponentialRampToValueAtTime(240, now + 0.18);
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.095, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+    src.connect(filter).connect(gain);
+    this._connectSpatial(gain, { bus: 'sfx', pan });
+    src.start(now);
+    src.stop(now + 0.2);
+  }
+
+  playSpecialStrike(pan = 0) {
+    if (!this._ready()) return;
+    const now = this.ctx.currentTime;
+    [320, 480, 180].forEach((freq, idx) => {
+      const t = now + idx * 0.055;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, t);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.45, t + 0.22);
+      gain.gain.setValueAtTime(0.11, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+      osc.connect(gain);
+      this._connectSpatial(gain, { bus: 'sfx', pan, echo: 0.32 });
+      osc.start(t);
+      osc.stop(t + 0.25);
+    });
+  }
+
+  playEnemyGrowl(baseFreq = 86, pan = 0) {
+    if (!this._ready() || !this._canPlay('dgrowl', 0.5, 1)) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const filter = this.ctx.createBiquadFilter();
+    const gain = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(baseFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.62, now + 0.42);
+    filter.type = 'lowpass';
+    filter.frequency.value = 340;
+    gain.gain.setValueAtTime(0.11, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+    osc.connect(filter).connect(gain);
+    this._connectSpatial(gain, { bus: 'sfx', pan, echo: 0.28 });
+    osc.start(now);
+    osc.stop(now + 0.46);
+  }
+
+  playRoundBell() {
+    if (!this._ready(true)) return;
+    const now = this.ctx.currentTime;
+    [196, 293.66].forEach((freq, idx) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = idx === 0 ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.12, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
+      osc.connect(gain);
+      this._connectSpatial(gain, { bus: 'sfx', echo: 0.4 });
+      osc.start(now);
+      osc.stop(now + 0.78);
+    });
+  }
+
+  playVictorySting() {
+    if (!this._ready(true)) return;
+    const now = this.ctx.currentTime;
+    [220, 261.63, 329.63].forEach((freq, idx) => {
+      const t = now + idx * 0.09;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.1, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.52);
+      osc.connect(gain);
+      this._connectSpatial(gain, { bus: 'music', echo: 0.35 });
+      osc.start(t);
+      osc.stop(t + 0.55);
+    });
+  }
+
   playGameOver() {
     if (!this._ready(true)) return;
     const now = this.ctx.currentTime;

@@ -1,11 +1,19 @@
 import './styles.css';
 import { Game } from './game.js';
+import { DuelEngine } from './duel/duelEngine.js';
 
 const canvas = document.getElementById('game-canvas');
 const loadingScreen = document.getElementById('loading-screen');
 const loadingFill = document.getElementById('loading-progress-fill');
 const loadingStatus = document.getElementById('loading-status');
 const mainMenu = document.getElementById('main-menu');
+const menuSubtitle = document.getElementById('menu-subtitle');
+const controlsHint = document.getElementById('controls-hint');
+const mainModeButtons = Array.from(document.querySelectorAll('.main-mode-btn'));
+const runOptionsGroup = document.getElementById('run-options-group');
+const duelBossGroup = document.getElementById('duel-boss-group');
+const duelBossSelect = document.getElementById('duel-boss-select');
+
 const hud = document.getElementById('hud');
 const pauseScreen = document.getElementById('pause-screen');
 const caughtScreen = document.getElementById('caught-screen');
@@ -40,7 +48,72 @@ const retryBtn = document.getElementById('retry-btn');
 const caughtMenuBtn = document.getElementById('caught-menu-btn');
 const errorScreen = document.getElementById('error-screen');
 
+// Duel UI elements
+const duelHud = document.getElementById('duel-hud');
+const duelPHp = document.getElementById('duel-p-hp');
+const duelPStam = document.getElementById('duel-p-stam');
+const duelPWins = Array.from(document.querySelectorAll('#duel-p-wins .round-dot'));
+const duelRoundTag = document.getElementById('duel-round-tag');
+const duelTimerEl = document.getElementById('duel-timer');
+const duelPauseBtn = document.getElementById('duel-pause-btn');
+const duelEName = document.getElementById('duel-e-name');
+const duelEHp = document.getElementById('duel-e-hp');
+const duelEWins = Array.from(document.querySelectorAll('#duel-e-wins .round-dot'));
+const duelComboBadge = document.getElementById('duel-combo-badge');
+const duelBanner = document.getElementById('duel-banner');
+const duelEndScreen = document.getElementById('duel-end-screen');
+const duelEndTitle = document.getElementById('duel-end-title');
+const duelEndSummary = document.getElementById('duel-end-summary');
+const duelRematchBtn = document.getElementById('duel-rematch-btn');
+const duelMenuBtn = document.getElementById('duel-menu-btn');
+
+const duelUpBtn = document.getElementById('duel-up');
+const duelDownBtn = document.getElementById('duel-down');
+const duelLeftBtn = document.getElementById('duel-left');
+const duelRightBtn = document.getElementById('duel-right');
+const duelLightBtn = document.getElementById('duel-light-btn');
+const duelHeavyBtn = document.getElementById('duel-heavy-btn');
+const duelDodgeBtn = document.getElementById('duel-dodge-btn');
+const duelBlockBtn = document.getElementById('duel-block-btn');
+const duelSpecialBtn = document.getElementById('duel-special-btn');
+
+let activeMainMode = 'run'; // 'run' | 'duel'
+let lastDuelSnap = { playerWins: 0, enemyWins: 0, enemyName: '' };
+
+function syncMainModeUI(mode) {
+  activeMainMode = mode;
+  for (const btn of mainModeButtons) {
+    btn.classList.toggle('active', btn.dataset.mainMode === mode);
+  }
+  const isDuel = mode === 'duel';
+  if (isDuel) {
+    runOptionsGroup.setAttribute('hidden', '');
+    duelBossGroup.removeAttribute('hidden');
+    startBtn.textContent = 'Enter Arena';
+    menuSubtitle.textContent = 'Stand your ground in the cursed temple. Best of three rounds.';
+    controlsHint.textContent =
+      'Move: WASD \u2022 Light: Click / J \u2022 Heavy: Right-Click / K \u2022 Dodge: Space \u2022 Block: Shift \u2022 Special: E';
+  } else {
+    runOptionsGroup.removeAttribute('hidden');
+    duelBossGroup.setAttribute('hidden', '');
+    startBtn.textContent = 'Start Run';
+    menuSubtitle.textContent = 'Outrun the dark. Survive the night.';
+    controlsHint.textContent =
+      'Move: A / D / Swipe \u2022 Jump / Slide: Space / S \u2022 Shoot: E';
+  }
+}
+
 function updateUIForState(state) {
+  if (state === 'external') {
+    mainMenu.classList.remove('visible');
+    mainMenu.setAttribute('aria-hidden', 'true');
+    hud.classList.remove('visible');
+    hud.setAttribute('aria-hidden', 'true');
+    caughtScreen.classList.remove('visible');
+    caughtScreen.setAttribute('aria-hidden', 'true');
+    return;
+  }
+
   mainMenu.classList.toggle('visible', state === 'menu');
   mainMenu.setAttribute('aria-hidden', state !== 'menu' ? 'true' : 'false');
 
@@ -58,6 +131,67 @@ function updateUIForState(state) {
     distortionOverlay.style.opacity = '0';
     banishFlashEl.style.opacity = '0';
     dangerIndicator.classList.remove('visible');
+  }
+}
+
+function updateUIForDuelState(state) {
+  const showHud =
+    state === 'round_intro' || state === 'fighting' || state === 'round_end';
+  duelHud.classList.toggle('visible', showHud);
+  duelHud.setAttribute('aria-hidden', !showHud ? 'true' : 'false');
+
+  if (state === 'paused') {
+    pauseScreen.classList.add('visible');
+    pauseScreen.setAttribute('aria-hidden', 'false');
+  } else {
+    pauseScreen.classList.remove('visible');
+    pauseScreen.setAttribute('aria-hidden', 'true');
+  }
+
+  const finished = state === 'victory' || state === 'defeat';
+  duelEndScreen.classList.toggle('visible', finished);
+  duelEndScreen.setAttribute('aria-hidden', !finished ? 'true' : 'false');
+  if (finished) {
+    duelEndTitle.textContent = state === 'victory' ? 'Victory' : 'Defeat';
+    duelEndSummary.textContent = `${lastDuelSnap.enemyName} \u2022 Rounds ${lastDuelSnap.playerWins} - ${lastDuelSnap.enemyWins}`;
+  }
+}
+
+function updateDuelHud({
+  round,
+  roundTimer,
+  playerHp,
+  playerMaxHp,
+  playerStamina,
+  playerMaxStamina,
+  specialCooldown,
+  playerWins,
+  enemyWins,
+  enemyName,
+  enemyHp,
+  enemyMaxHp,
+  comboHits,
+  bannerText,
+}) {
+  lastDuelSnap = { playerWins, enemyWins, enemyName };
+  duelRoundTag.textContent = `R${round}`;
+  duelTimerEl.textContent = String(Math.ceil(roundTimer));
+  duelPHp.style.width = `${Math.max(0, (playerHp / playerMaxHp) * 100)}%`;
+  duelPStam.style.width = `${Math.max(0, (playerStamina / playerMaxStamina) * 100)}%`;
+  duelEName.textContent = enemyName;
+  duelEHp.style.width = `${Math.max(0, (enemyHp / enemyMaxHp) * 100)}%`;
+
+  duelPWins.forEach((dot, i) => dot.classList.toggle('won', i < playerWins));
+  duelEWins.forEach((dot, i) => dot.classList.toggle('won', i < enemyWins));
+
+  duelComboBadge.textContent = comboHits >= 2 ? `${comboHits} HIT` : '';
+  duelSpecialBtn.classList.toggle('cooldown', specialCooldown > 0 || playerStamina < 30);
+
+  if (bannerText) {
+    duelBanner.textContent = bannerText;
+    duelBanner.classList.add('visible');
+  } else {
+    duelBanner.classList.remove('visible');
   }
 }
 
@@ -117,7 +251,6 @@ function updateHud({
   ammoPill.classList.toggle('empty', ammo <= 0 || ammoEmptyFlash > 0);
   shootBtn.classList.toggle('empty', ammo <= 0 || ammoEmptyFlash > 0);
 
-  // Minimal danger indicator shown only when the ghost closes in
   dangerIndicator.classList.toggle('visible', Boolean(dangerActive));
   if (dangerActive) {
     if (aiState === 'lunging' || aiState === 'caught') {
@@ -143,8 +276,30 @@ function setLoadingProgress(percent, message) {
   loadingStatus.textContent = message;
 }
 
+function bindHoldControl(el, onDown, onUp) {
+  const down = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    onDown();
+  };
+  const up = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (onUp) onUp();
+  };
+  el.addEventListener('touchstart', down, { passive: false });
+  el.addEventListener('touchend', up, { passive: false });
+  el.addEventListener('touchcancel', up, { passive: false });
+  el.addEventListener('mousedown', down);
+  if (onUp) {
+    el.addEventListener('mouseup', up);
+    el.addEventListener('mouseleave', up);
+  }
+}
+
 function bootstrap() {
   let game = null;
+  let duel = null;
 
   try {
     setLoadingProgress(30, 'Summoning the night...');
@@ -153,9 +308,13 @@ function bootstrap() {
       onHudUpdate: updateHud,
     });
 
-    setLoadingProgress(70, 'Lighting the path...');
-    game.init();
+    setLoadingProgress(65, 'Carving the dueling temple...');
+    duel = new DuelEngine(game.hauntedScene.renderer, game.audio, {
+      onStateChange: updateUIForDuelState,
+      onHudUpdate: updateDuelHud,
+    });
 
+    game.init();
     setLoadingProgress(100, 'Ready');
   } catch (err) {
     console.error('Failed to initialize THE HAUNTED RUN:', err);
@@ -163,6 +322,16 @@ function bootstrap() {
     errorScreen.classList.add('visible');
     errorScreen.setAttribute('aria-hidden', 'false');
     return;
+  }
+
+  window.addEventListener('resize', () => {
+    if (duel.active) duel.resize(window.innerWidth, window.innerHeight);
+  });
+
+  for (const btn of mainModeButtons) {
+    btn.addEventListener('click', () => {
+      syncMainModeUI(btn.dataset.mainMode || 'run');
+    });
   }
 
   for (const btn of modeButtons) {
@@ -174,7 +343,14 @@ function bootstrap() {
   }
 
   startBtn.addEventListener('click', () => {
-    game.startRun();
+    if (activeMainMode === 'duel') {
+      game.setExternalModeActive(true);
+      duel.startMatch(duelBossSelect.value);
+    } else {
+      duel.stopMatch();
+      game.setExternalModeActive(false);
+      game.startRun();
+    }
   });
 
   menuSoundBtn.addEventListener('click', () => {
@@ -200,11 +376,10 @@ function bootstrap() {
     syncGraphicsUI(next);
   });
 
-  pauseBtn.addEventListener('click', () => {
-    game.pauseRun();
-  });
+  pauseBtn.addEventListener('click', () => game.pauseRun());
+  duelPauseBtn.addEventListener('click', () => duel.pauseMatch());
 
-  // Prevent mobile Shoot taps from leaking into canvas swipe handlers or firing twice
+  // Runner Shoot button (prevents swipe leaks)
   shootBtn.addEventListener(
     'touchstart',
     (e) => {
@@ -222,16 +397,30 @@ function bootstrap() {
     },
     { passive: false }
   );
-  shootBtn.addEventListener('touchend', (e) => {
-    e.stopPropagation();
-  });
+  shootBtn.addEventListener('touchend', (e) => e.stopPropagation());
   shootBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     game.shoot();
   });
 
+  // Mobile Duel virtual movement & combat controls
+  const mobileVec = { x: 0, z: 0 };
+  const pushMove = () => duel.setVirtualMove(mobileVec.x, mobileVec.z);
+  bindHoldControl(duelUpBtn, () => { mobileVec.z = -1; pushMove(); }, () => { mobileVec.z = 0; pushMove(); });
+  bindHoldControl(duelDownBtn, () => { mobileVec.z = 1; pushMove(); }, () => { mobileVec.z = 0; pushMove(); });
+  bindHoldControl(duelLeftBtn, () => { mobileVec.x = -1; pushMove(); }, () => { mobileVec.x = 0; pushMove(); });
+  bindHoldControl(duelRightBtn, () => { mobileVec.x = 1; pushMove(); }, () => { mobileVec.x = 0; pushMove(); });
+
+  bindHoldControl(duelLightBtn, () => duel.triggerLightAttack());
+  bindHoldControl(duelHeavyBtn, () => duel.triggerHeavyAttack());
+  bindHoldControl(duelDodgeBtn, () => duel.triggerDodge());
+  bindHoldControl(duelSpecialBtn, () => duel.triggerSpecialAttack());
+  bindHoldControl(duelBlockBtn, () => duel.setBlock(true), () => duel.setBlock(false));
+
+  // Shared Pause Overlay routes cleanly based on active mode
   resumeBtn.addEventListener('click', () => {
-    game.resumeRun();
+    if (duel.active) duel.resumeMatch();
+    else game.resumeRun();
   });
 
   pauseSoundBtn.addEventListener('click', () => {
@@ -239,18 +428,25 @@ function bootstrap() {
   });
 
   pauseRestartBtn.addEventListener('click', () => {
-    game.startRun();
+    if (duel.active) duel.startMatch(duelBossSelect.value);
+    else game.startRun();
   });
 
   pauseMenuBtn.addEventListener('click', () => {
+    if (duel.active) {
+      duel.stopMatch();
+      game.setExternalModeActive(false);
+    }
     game.returnToMenu();
   });
 
-  retryBtn.addEventListener('click', () => {
-    game.startRun();
-  });
+  retryBtn.addEventListener('click', () => game.startRun());
+  caughtMenuBtn.addEventListener('click', () => game.returnToMenu());
 
-  caughtMenuBtn.addEventListener('click', () => {
+  duelRematchBtn.addEventListener('click', () => duel.startMatch(duelBossSelect.value));
+  duelMenuBtn.addEventListener('click', () => {
+    duel.stopMatch();
+    game.setExternalModeActive(false);
     game.returnToMenu();
   });
 
@@ -258,6 +454,7 @@ function bootstrap() {
   syncVolumeSliders(game.getVolumes());
   syncGraphicsUI(game.getGraphicsQuality());
   syncModeUI(game.getGameMode());
+  syncMainModeUI('run');
 
   for (const slider of volumeSliders) {
     slider.addEventListener('input', () => {

@@ -26,13 +26,35 @@
       <!-- Main Menu -->
       <section id="main-menu" class="overlay" aria-hidden="true">
         <div class="menu-panel">
-          <p class="menu-eyebrow">Endless Horror</p>
+          <p class="menu-eyebrow">Survival Horror</p>
           <h1 class="game-title">The Haunted Run</h1>
-          <p class="menu-subtitle">Outrun the dark. Banish what stalks the mist.</p>
+          <p id="menu-subtitle" class="menu-subtitle">Outrun the dark. Survive the night.</p>
 
-          <div class="mode-selector" role="group" aria-label="Game Mode">
+          <div class="main-mode-selector" role="group" aria-label="Primary Mode">
+            <button class="main-mode-btn active" data-main-mode="run" type="button">
+              <span class="mode-title">Haunted Run</span>
+              <span class="mode-sub">Endless Runner</span>
+            </button>
+            <button class="main-mode-btn" data-main-mode="duel" type="button">
+              <span class="mode-title">Nightmare Duel</span>
+              <span class="mode-sub">1v1 Arena Combat</span>
+            </button>
+          </div>
+
+          <div id="run-options-group" class="mode-selector" role="group" aria-label="Runner Difficulty">
             <button class="mode-btn active" data-mode="standard" type="button">Standard</button>
             <button class="mode-btn" data-mode="nightmare" type="button">Nightmare</button>
+          </div>
+
+          <div id="duel-boss-group" class="boss-selector" role="group" aria-label="Duel Opponent" hidden>
+            <span class="boss-label">Opponent</span>
+            <select id="duel-boss-select" class="boss-select" aria-label="Select Horror Boss">
+              <option value="temple_guardian">The Temple Guardian</option>
+              <option value="cursed_monk">The Cursed Monk</option>
+              <option value="shadow_stalker">The Shadow Stalker</option>
+              <option value="fallen_priest">The Fallen Priest</option>
+              <option value="nightmare_beast">The Nightmare Beast</option>
+            </select>
           </div>
 
           <button id="start-btn" class="btn-primary" type="button">
@@ -66,7 +88,7 @@
             </label>
           </div>
 
-          <p class="controls-hint">
+          <p id="controls-hint" class="controls-hint">
             Move: A / D / Swipe &bull; Jump / Slide: Space / S &bull; Shoot: E
           </p>
         </div>
@@ -105,6 +127,77 @@
           <span id="shoot-btn-ammo" class="shoot-btn-ammo">4</span>
         </button>
       </div>
+
+      <!-- Clean Minimalist Nightmare Duel HUD -->
+      <div id="duel-hud" class="overlay" aria-hidden="true">
+        <div class="duel-top-bar">
+          <div class="duel-fighter-card">
+            <div class="duel-bar-head">
+              <span class="duel-name">Survivor</span>
+              <div class="round-dots" id="duel-p-wins">
+                <span class="round-dot"></span>
+                <span class="round-dot"></span>
+              </div>
+            </div>
+            <div class="duel-hp-track">
+              <div id="duel-p-hp" class="duel-hp-fill player"></div>
+            </div>
+            <div class="duel-stam-track">
+              <div id="duel-p-stam" class="duel-stam-fill"></div>
+            </div>
+          </div>
+
+          <div class="duel-center-clock">
+            <span id="duel-round-tag" class="duel-round-tag">R1</span>
+            <strong id="duel-timer" class="duel-timer">45</strong>
+            <button id="duel-pause-btn" class="btn-pause duel-pause" type="button" aria-label="Pause Duel">Pause</button>
+          </div>
+
+          <div class="duel-fighter-card right">
+            <div class="duel-bar-head">
+              <div class="round-dots" id="duel-e-wins">
+                <span class="round-dot"></span>
+                <span class="round-dot"></span>
+              </div>
+              <span id="duel-e-name" class="duel-name">Temple Guardian</span>
+            </div>
+            <div class="duel-hp-track">
+              <div id="duel-e-hp" class="duel-hp-fill enemy"></div>
+            </div>
+            <div id="duel-combo-badge" class="duel-combo-badge"></div>
+          </div>
+        </div>
+
+        <div id="duel-banner" class="duel-banner" aria-live="polite"></div>
+
+        <!-- Mobile Arena Controls -->
+        <div class="duel-mobile-pad">
+          <div class="duel-dpad" aria-label="Movement Controls">
+            <button id="duel-up" class="dpad-btn up" type="button" aria-label="Forward">&#9650;</button>
+            <button id="duel-left" class="dpad-btn left" type="button" aria-label="Left">&#9664;</button>
+            <button id="duel-right" class="dpad-btn right" type="button" aria-label="Right">&#9654;</button>
+            <button id="duel-down" class="dpad-btn down" type="button" aria-label="Back">&#9660;</button>
+          </div>
+          <div class="duel-actions" aria-label="Combat Controls">
+            <button id="duel-dodge-btn" class="dact-btn" type="button">Dodge</button>
+            <button id="duel-block-btn" class="dact-btn" type="button">Block</button>
+            <button id="duel-light-btn" class="dact-btn primary" type="button">Light</button>
+            <button id="duel-heavy-btn" class="dact-btn heavy" type="button">Heavy</button>
+            <button id="duel-special-btn" class="dact-btn special" type="button">Special</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Duel Victory / Defeat Overlay -->
+      <section id="duel-end-screen" class="overlay" aria-hidden="true">
+        <div class="menu-panel caught-panel">
+          <p id="duel-end-eyebrow" class="menu-eyebrow">Nightmare Duel</p>
+          <h2 id="duel-end-title" class="game-title">Victory</h2>
+          <p id="duel-end-summary" class="menu-subtitle"></p>
+          <button id="duel-rematch-btn" class="btn-primary" type="button">Rematch</button>
+          <button id="duel-menu-btn" class="btn-secondary" type="button">Mode Selection</button>
+        </div>
+      </section>
 
       <!-- Pause Overlay -->
       <section id="pause-screen" class="overlay" aria-hidden="true">
