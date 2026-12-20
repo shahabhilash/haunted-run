@@ -915,6 +915,7 @@ export class ObstacleManager {
 
   _createBranchingRouteTemplate() {
     const group = new THREE.Group();
+    const animParts = [];
     const laneMats = [
       this.shared.routeLeftMat,
       this.shared.routeCenterMat,
@@ -939,6 +940,7 @@ export class ObstacleManager {
         torchFlame.scale.set(0.42, 0.24, 0.42);
         torchFlame.position.set(lx + s * 0.96, 4.28, 0);
         group.add(torchFlame);
+        animParts.push({ kind: 'flame_small', mesh: torchFlame, phase: i * 1.3 + s });
       }
 
       const stoneHeader = new THREE.Mesh(this.shared.routeArchGeo, this.shared.crackedStoneMat);
@@ -957,7 +959,7 @@ export class ObstacleManager {
       safeIndicator: null,
       allBoxes: [],
       boxes: [],
-      animParts: [],
+      animParts,
       posture: 'any',
       severity: 0,
       hit: false,
@@ -1067,7 +1069,12 @@ export class ObstacleManager {
           beamGroup.add(spike);
         }
         slot.add(beamGroup);
-        animParts.push({ kind: 'pulse_y', mesh: beamGroup, baseY: 2.08, amp: 0.03 });
+        animParts.push({
+          kind: 'sway_gate',
+          mesh: beamGroup,
+          baseY: 2.08,
+          phase: s * 1.35,
+        });
         this._addSlideGuide(slot);
 
         group.add(slot);
@@ -1138,7 +1145,9 @@ export class ObstacleManager {
           coil.position.set(w, 0.82, 0.12);
           coil.rotation.y = 0.4;
           slot.add(coil);
+          animParts.push({ kind: 'coil_tremor', mesh: coil, phase: s + w * 2 });
         }
+        animParts.push({ kind: 'rail_creak', mesh: leftSplit, baseRz: -0.28, phase: s * 1.1 });
 
         group.add(slot);
         slots.push(slot);
@@ -1818,6 +1827,7 @@ export class ObstacleManager {
         sideLantern.position.set(-0.72, 1.38, 0.65);
         bodyGroup.add(sideLantern);
         animParts.push({ kind: 'lamp_flicker', mesh: sideLantern, phase: s * 1.7 });
+        animParts.push({ kind: 'carriage_creak', mesh: bodyGroup, phase: s * 1.9 });
 
         for (const wSide of [-1, 1]) {
           const rWheel = new THREE.Group();
@@ -1862,21 +1872,24 @@ export class ObstacleManager {
       pole.castShadow = true;
       pivot.add(pole);
 
+      const lanternPivot = new THREE.Group();
+      lanternPivot.position.set(0.18, 2.38, 0);
+
       const lanternHead = new THREE.Mesh(this.shared.lampHeadGeo, this.shared.ironMat);
-      lanternHead.position.set(0.18, 2.38, 0);
-      lanternHead.rotation.z = 0.72;
       lanternHead.castShadow = true;
-      pivot.add(lanternHead);
+      lanternPivot.add(lanternHead);
 
       const bulb = new THREE.Mesh(this.shared.lampBulbGeo, this.shared.lampGlowMat);
-      bulb.position.set(0.18, 2.35, 0);
-      pivot.add(bulb);
+      bulb.position.y = -0.03;
+      lanternPivot.add(bulb);
 
+      pivot.add(lanternPivot);
       group.add(pivot);
       animParts.push({
         kind: 'lamp_control',
         curbBase,
         pivot,
+        lanternPivot,
         bulb,
         phase: Math.random() * Math.PI * 2,
       });
@@ -2000,17 +2013,21 @@ export class ObstacleManager {
         mainLimb.castShadow = true;
         bough.add(mainLimb);
 
+        const mossList = [];
+        const twigList = [];
         for (let t = -0.58; t <= 0.58; t += 0.58) {
           const twig = new THREE.Mesh(this.shared.treeTwigGeo, this.shared.barkMat);
           twig.position.set(t, -0.45, 0.06);
           twig.rotation.z = t * 0.35;
           twig.castShadow = true;
           bough.add(twig);
+          twigList.push({ mesh: twig, baseRz: t * 0.35, offset: t });
 
           const moss = new THREE.Mesh(this.shared.mossStripGeo, this.shared.mossMat);
           moss.scale.y = 1.25;
           moss.position.set(t + 0.16, -0.52, -0.05);
           bough.add(moss);
+          mossList.push({ mesh: moss, offset: t + 0.5 });
         }
 
         slot.add(bough);
@@ -2018,7 +2035,7 @@ export class ObstacleManager {
 
         group.add(slot);
         slots.push(slot);
-        animParts.push({ kind: 'sway_branch', bough, phase: s * 1.25 });
+        animParts.push({ kind: 'sway_branch', bough, mossList, twigList, phase: s * 1.25 });
         boxes.push({ x: 0, halfW: 0.88, minY: 1.1, maxY: 2.9, halfD: 0.44 });
       }
     } else if (type === 'suspended_beam') {
@@ -2300,6 +2317,21 @@ export class ObstacleManager {
       if (part.kind === 'flame') {
         const s = 0.88 + Math.sin(this.elapsed * 16 + part.phase * 2.1) * 0.22;
         part.mesh.scale.set(1, s, 1);
+      } else if (part.kind === 'flame_small') {
+        const s = 0.86 + Math.sin(this.elapsed * 15 + part.phase * 1.9) * 0.22;
+        part.mesh.scale.set(0.42, 0.24 * s, 0.42);
+      } else if (part.kind === 'sway_gate') {
+        part.mesh.position.y =
+          part.baseY + Math.sin(this.elapsed * 3.8 + part.phase) * 0.025;
+        part.mesh.rotation.x = Math.sin(this.elapsed * 2.5 + part.phase) * 0.04;
+        part.mesh.rotation.z = Math.cos(this.elapsed * 1.9 + part.phase) * 0.025;
+      } else if (part.kind === 'coil_tremor') {
+        part.mesh.rotation.z = Math.sin(this.elapsed * 4.5 + part.phase) * 0.045;
+      } else if (part.kind === 'rail_creak') {
+        part.mesh.rotation.z =
+          part.baseRz + Math.sin(this.elapsed * 2.1 + part.phase) * 0.025;
+      } else if (part.kind === 'carriage_creak') {
+        part.mesh.rotation.z = 0.13 + Math.sin(this.elapsed * 1.6 + part.phase) * 0.018;
       } else if (part.kind === 'pulse_y') {
         part.mesh.position.y =
           part.baseY + Math.sin(this.elapsed * 5) * part.amp;
@@ -2334,6 +2366,20 @@ export class ObstacleManager {
           Math.sin(this.elapsed * 4.1 + part.phase) * 0.015;
         const swayX = Math.cos(this.elapsed * 1.4 + part.phase) * 0.04;
         part.bough.rotation.set(swayX, 0, swayZ);
+        if (part.mossList) {
+          for (const item of part.mossList) {
+            item.mesh.rotation.z =
+              Math.sin(this.elapsed * 4.4 + part.phase + item.offset) * 0.14;
+            item.mesh.rotation.x =
+              Math.cos(this.elapsed * 3.1 + item.offset) * 0.08;
+          }
+        }
+        if (part.twigList) {
+          for (const item of part.twigList) {
+            item.mesh.rotation.z =
+              item.baseRz + Math.sin(this.elapsed * 3.6 + part.phase + item.offset) * 0.05;
+          }
+        }
       } else if (part.kind === 'pendulum_beam') {
         const theta = 0.24 * Math.sin(this.elapsed * 2.4 + part.phase);
         part.beamGroup.position.z = 1.82 * Math.sin(theta);
@@ -2348,7 +2394,10 @@ export class ObstacleManager {
             this.onObstacleTrigger(ev.type);
           }
           part.progress = Math.min(1, part.progress + dt * 2.5);
-          const eased = part.progress * part.progress;
+          const eased =
+            part.progress < 0.88
+              ? (part.progress / 0.88) * (part.progress / 0.88)
+              : 1 - Math.sin(((part.progress - 0.88) / 0.12) * Math.PI) * 0.035;
           part.pivot.rotation.z = part.sideSign * eased * (Math.PI / 2 - 0.05);
         }
       } else if (part.kind === 'fall_tree') {
@@ -2359,7 +2408,10 @@ export class ObstacleManager {
             this.onObstacleTrigger(ev.type);
           }
           part.progress = Math.min(1, part.progress + dt * 2.4);
-          const eased = part.progress * part.progress;
+          const eased =
+            part.progress < 0.88
+              ? (part.progress / 0.88) * (part.progress / 0.88)
+              : 1 - Math.sin(((part.progress - 0.88) / 0.12) * Math.PI) * 0.035;
           part.pivot.rotation.z = eased * part.targetAngle;
         }
       } else if (part.kind === 'slam_slab') {
@@ -2370,7 +2422,10 @@ export class ObstacleManager {
             this.onObstacleTrigger(ev.type);
           }
           part.progress = Math.min(1, part.progress + dt * 2.8);
-          const eased = part.progress * part.progress;
+          const eased =
+            part.progress < 0.9
+              ? (part.progress / 0.9) * (part.progress / 0.9)
+              : 1 - Math.sin(((part.progress - 0.9) / 0.1) * Math.PI) * 0.03;
           const startY = ev.type === 'ancient_gate' ? 4.0 : 4.4;
           part.mesh.position.y = THREE.MathUtils.lerp(startY, 1.38, eased);
         }
@@ -2407,7 +2462,16 @@ export class ObstacleManager {
         const pulse = 0.6 + 0.5 * Math.sin(this.elapsed * 21 + part.phase);
         part.mesh.scale.setScalar(pulse > 0.25 ? pulse : 0.15);
       } else if (part.kind === 'lamp_control') {
-        const pulse = 0.55 + 0.55 * Math.sin(this.elapsed * 24 + part.phase);
+        if (part.lanternPivot) {
+          part.lanternPivot.rotation.z =
+            0.72 + Math.sin(this.elapsed * 3.1 + part.phase) * 0.09;
+          part.lanternPivot.rotation.x =
+            Math.cos(this.elapsed * 2.4 + part.phase) * 0.06;
+        }
+        const sputter =
+          Math.sin(this.elapsed * 24 + part.phase) *
+          Math.sin(this.elapsed * 7.3 + part.phase * 1.4);
+        const pulse = 0.65 + 0.45 * sputter;
         part.bulb.scale.setScalar(pulse > 0.3 ? pulse : 0.12);
       }
     }
