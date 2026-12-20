@@ -207,6 +207,7 @@ export class Game {
         this.audio.playBreakingBridge(pan);
         break;
       case 'hanging_chains':
+      case 'swinging_lanterns':
         this.audio.playChainsMoving(pan);
         break;
       case 'collapsing_tunnel':
@@ -222,6 +223,8 @@ export class Game {
         break;
       case 'falling_tree':
       case 'broken_cart':
+      case 'hanging_branches':
+      case 'suspended_beam':
         this.audio.playTreeCrack(pan);
         break;
       case 'shadow_barrier':

@@ -222,6 +222,9 @@ export const OBSTACLE_TYPES = [
   'wrecked_carriage',
   'damaged_lamp',
   'fallen_structure',
+  'swinging_lanterns',
+  'hanging_branches',
+  'suspended_beam',
 ];
 
 // Direct serious collisions end the run without shield; lighter grazes escalate ghost pressure rapidly
@@ -249,6 +252,9 @@ const OBSTACLE_SEVERITY = {
   wrecked_carriage: 0.74,
   damaged_lamp: 0.62,
   fallen_structure: 0.74,
+  swinging_lanterns: 0.48,
+  hanging_branches: 0.46,
+  suspended_beam: 0.56,
 };
 
 export const ROUTE_CONFIGS = {
@@ -264,6 +270,7 @@ export const ROUTE_CONFIGS = {
       'cursed_statue',
       'iron_spikes',
       'fallen_structure',
+      'swinging_lanterns',
     ],
   },
   center: {
@@ -279,6 +286,7 @@ export const ROUTE_CONFIGS = {
       'shadow_barrier',
       'broken_cart',
       'wrecked_carriage',
+      'suspended_beam',
     ],
   },
   right: {
@@ -293,6 +301,7 @@ export const ROUTE_CONFIGS = {
       'spiked_barricade',
       'abandoned_vehicle',
       'damaged_lamp',
+      'hanging_branches',
     ],
   },
 };
@@ -321,6 +330,9 @@ const EVENT_LABELS = {
   wrecked_carriage: 'Wrecked Gothic Carriage — Switch Lanes!',
   damaged_lamp: 'Fallen Street Lamp — Avoid Curb Lane!',
   fallen_structure: 'Collapsed Building Ruins — Follow Lit Path!',
+  swinging_lanterns: 'Swinging Oil Lanterns — Slide!',
+  hanging_branches: 'Low Hanging Forest Boughs — Slide!',
+  suspended_beam: 'Suspended Swinging Timber — Slide!',
   branching_route: 'Split Path Ahead — Choose Left, Center, or Right Route!',
 };
 
@@ -641,6 +653,13 @@ export class ObstacleManager {
       lampBulbGeo: this._track(new THREE.OctahedronGeometry(0.11, 0)),
       ruinWallGeo: this._track(new THREE.BoxGeometry(1.66, 1.48, 0.82)),
       ruinBeamGeo: this._track(new THREE.BoxGeometry(1.68, 0.16, 0.22)),
+      // Atmospheric Hanging & Swinging Geometries
+      lanternCageGeo: this._track(new THREE.CylinderGeometry(0.24, 0.18, 0.48, 6)),
+      lanternCapGeo: this._track(new THREE.ConeGeometry(0.3, 0.24, 6)),
+      boughMainGeo: this._track(new THREE.CylinderGeometry(0.14, 0.22, 2.05, 7)),
+      suspendedBeamGeo: this._track(new THREE.BoxGeometry(1.88, 0.54, 0.5)),
+      beamClampGeo: this._track(new THREE.BoxGeometry(0.14, 0.6, 0.56)),
+      suspendChainGeo: this._track(new THREE.CylinderGeometry(0.036, 0.036, 1.82, 6)),
     };
   }
 
@@ -697,6 +716,8 @@ export class ObstacleManager {
         'abandoned_vehicle',
         'damaged_lamp',
         'wrecked_carriage',
+        'swinging_lanterns',
+        'hanging_branches',
       ];
     } else if (t < 90 && distance < 1450) {
       // 60-90s: Falling objects & complex obstacle variety
@@ -719,6 +740,9 @@ export class ObstacleManager {
         'wrecked_carriage',
         'damaged_lamp',
         'fallen_structure',
+        'swinging_lanterns',
+        'hanging_branches',
+        'suspended_beam',
       ];
     } else {
       // 90-120s & 120s+ Extreme Survival: full hazard repertoire
@@ -740,7 +764,12 @@ export class ObstacleManager {
         type === 'broken_bridge' ||
         type === 'iron_spikes' ||
         type === 'falling_wood_bridge';
-      const isSlide = type === 'shadow_barrier' || type === 'hanging_chains';
+      const isSlide =
+        type === 'shadow_barrier' ||
+        type === 'hanging_chains' ||
+        type === 'swinging_lanterns' ||
+        type === 'hanging_branches' ||
+        type === 'suspended_beam';
       if (this.lastPosture === 'jump' && isJump) return Math.random() > 0.65;
       if (this.lastPosture === 'slide' && isSlide) return Math.random() > 0.65;
       return true;
@@ -1182,15 +1211,16 @@ export class ObstacleManager {
         const chain = new THREE.Mesh(this.shared.chainLinkGeo, this.shared.rustedIronMat);
         chain.position.y = -0.68;
         pivot.add(chain);
-        for (let r = 0; r < 3; r++) {
+        for (let r = 0; r < 4; r++) {
           const ring = new THREE.Mesh(this.shared.chainRingGeo, this.shared.ironMat);
-          ring.position.y = -0.35 - r * 0.35;
+          ring.position.y = -0.28 - r * 0.32;
           ring.rotation.y = r * (Math.PI / 2);
           pivot.add(ring);
         }
         const censer = new THREE.Mesh(this.shared.censerGeo, this.shared.rustedIronMat);
         censer.position.y = -1.65;
         censer.scale.set(1.6, 1.6, 1.6);
+        censer.castShadow = true;
         pivot.add(censer);
         slot.add(pivot);
 
@@ -1201,8 +1231,9 @@ export class ObstacleManager {
 
         group.add(slot);
         slots.push(slot);
-        animParts.push({ kind: 'swing_chain', pivot, phase: s * 1.1 });
-        boxes.push({ x: 0, halfW: 0.7, minY: 1.08, maxY: 3.35, halfD: 0.44 });
+        const boxRef = { x: 0, baseX: 0, halfW: 0.6, minY: 1.08, maxY: 3.35, halfD: 0.44 };
+        animParts.push({ kind: 'swing_chain', pivot, censer, box: boxRef, phase: s * 1.1 });
+        boxes.push(boxRef);
       }
     } else if (type === 'ancient_gate') {
       // Heavy rusty wrought-iron cemetery portcullis gate between stone piers
@@ -1657,6 +1688,168 @@ export class ObstacleManager {
         slots.push(slot);
         boxes.push({ x: 0, halfW: 0.88, minY: 0, maxY: 2.08, halfD: 0.58 });
       }
+    } else if (type === 'swinging_lanterns') {
+      // Heavy iron lanterns suspended on swaying chains with flickering oil core
+      posture = 'slide';
+      severity = 0.4;
+      const beam = new THREE.Mesh(this.shared.chainBeamGeo, this.shared.ironMat);
+      beam.position.set(0, 3.4, 0);
+      group.add(beam);
+      for (const side of [-1, 1]) {
+        const post = new THREE.Mesh(this.shared.shadowPostGeo, this.shared.stoneMat);
+        post.scale.y = 1.25;
+        post.position.set(side * 3.85, 1.75, 0);
+        group.add(post);
+      }
+
+      for (let s = 0; s < 3; s++) {
+        const slot = new THREE.Group();
+        this._addWarningPad(slot, 0, 0, 0.9);
+        const pivot = new THREE.Group();
+        pivot.position.set(0, 3.35, 0);
+
+        for (let r = 0; r < 5; r++) {
+          const ring = new THREE.Mesh(this.shared.chainRingGeo, this.shared.rustedIronMat);
+          ring.position.y = -0.22 - r * 0.31;
+          ring.rotation.y = r * (Math.PI / 2);
+          pivot.add(ring);
+        }
+
+        const lantern = new THREE.Group();
+        lantern.position.y = -1.96;
+        const cage = new THREE.Mesh(this.shared.lanternCageGeo, this.shared.rustedIronMat);
+        cage.castShadow = true;
+        lantern.add(cage);
+        const cap = new THREE.Mesh(this.shared.lanternCapGeo, this.shared.ironMat);
+        cap.position.y = 0.32;
+        lantern.add(cap);
+        const bulb = new THREE.Mesh(this.shared.lampBulbGeo, this.shared.lampGlowMat);
+        bulb.scale.setScalar(1.25);
+        lantern.add(bulb);
+        pivot.add(lantern);
+        slot.add(pivot);
+
+        const arrow = new THREE.Mesh(this.shared.chevronGeo, this.shared.safePathMat);
+        arrow.rotation.x = Math.PI;
+        arrow.position.set(0, 0.68, 0.35);
+        slot.add(arrow);
+
+        group.add(slot);
+        slots.push(slot);
+        const boxRef = { x: 0, baseX: 0, halfW: 0.56, minY: 1.08, maxY: 3.3, halfD: 0.4 };
+        animParts.push({
+          kind: 'swing_lantern',
+          pivot,
+          lantern,
+          bulb,
+          box: boxRef,
+          phase: s * 1.4,
+        });
+        boxes.push(boxRef);
+      }
+    } else if (type === 'hanging_branches') {
+      // Low gnarled dead tree limbs draped in swaying dark moss (slide cleanly beneath)
+      posture = 'slide';
+      severity = 0.38;
+      for (const side of [-1, 1]) {
+        const trunk = new THREE.Mesh(this.shared.shadowPostGeo, this.shared.barkMat);
+        trunk.scale.set(1.5, 1.32, 1.5);
+        trunk.position.set(side * 3.85, 1.85, 0);
+        group.add(trunk);
+      }
+
+      for (let s = 0; s < 3; s++) {
+        const slot = new THREE.Group();
+        this._addWarningPad(slot, 0, 0, 0.95);
+
+        const bough = new THREE.Group();
+        bough.position.set(0, 2.02, 0);
+
+        const mainLimb = new THREE.Mesh(this.shared.boughMainGeo, this.shared.barkMat);
+        mainLimb.rotation.z = Math.PI / 2 + (s % 2 === 0 ? 0.08 : -0.08);
+        mainLimb.castShadow = true;
+        bough.add(mainLimb);
+
+        for (let t = -0.58; t <= 0.58; t += 0.58) {
+          const twig = new THREE.Mesh(this.shared.treeTwigGeo, this.shared.barkMat);
+          twig.position.set(t, -0.45, 0.06);
+          twig.rotation.z = t * 0.35;
+          twig.castShadow = true;
+          bough.add(twig);
+
+          const moss = new THREE.Mesh(this.shared.mossStripGeo, this.shared.mossMat);
+          moss.scale.y = 1.25;
+          moss.position.set(t + 0.16, -0.52, -0.05);
+          bough.add(moss);
+        }
+
+        slot.add(bough);
+        const arrow = new THREE.Mesh(this.shared.chevronGeo, this.shared.safePathMat);
+        arrow.rotation.x = Math.PI;
+        arrow.position.set(0, 0.68, 0.35);
+        slot.add(arrow);
+
+        group.add(slot);
+        slots.push(slot);
+        animParts.push({ kind: 'sway_branch', bough, phase: s * 1.25 });
+        boxes.push({ x: 0, halfW: 0.88, minY: 1.1, maxY: 2.9, halfD: 0.44 });
+      }
+    } else if (type === 'suspended_beam') {
+      // Heavy charred wooden timber log suspended on swinging chains from a tall gallows frame
+      posture = 'slide';
+      severity = 0.46;
+      const topLintel = new THREE.Mesh(this.shared.chainBeamGeo, this.shared.woodMat);
+      topLintel.position.set(0, 3.45, 0);
+      group.add(topLintel);
+      for (const side of [-1, 1]) {
+        const post = new THREE.Mesh(this.shared.shadowPostGeo, this.shared.woodMat);
+        post.scale.y = 1.3;
+        post.position.set(side * 3.85, 1.82, 0);
+        group.add(post);
+      }
+
+      for (let s = 0; s < 3; s++) {
+        const slot = new THREE.Group();
+        this._addWarningPad(slot, 0, 0, 1.15);
+
+        const chainRig = new THREE.Group();
+        chainRig.position.set(0, 3.4, 0);
+        for (const cSide of [-0.68, 0.68]) {
+          const chain = new THREE.Mesh(this.shared.suspendChainGeo, this.shared.rustedIronMat);
+          chain.position.set(cSide, -0.91, 0);
+          chainRig.add(chain);
+        }
+        slot.add(chainRig);
+
+        const beamGroup = new THREE.Group();
+        beamGroup.position.set(0, 1.58, 0);
+        const log = new THREE.Mesh(this.shared.suspendedBeamGeo, this.shared.woodMat);
+        log.castShadow = true;
+        beamGroup.add(log);
+        for (const cSide of [-0.68, 0.68]) {
+          const clamp = new THREE.Mesh(this.shared.beamClampGeo, this.shared.rustedIronMat);
+          clamp.position.set(cSide, 0, 0);
+          beamGroup.add(clamp);
+        }
+        slot.add(beamGroup);
+
+        const arrow = new THREE.Mesh(this.shared.chevronGeo, this.shared.safePathMat);
+        arrow.rotation.x = Math.PI;
+        arrow.position.set(0, 0.68, 0.35);
+        slot.add(arrow);
+
+        group.add(slot);
+        slots.push(slot);
+        animParts.push({ kind: 'pendulum_beam', chainRig, beamGroup, phase: s * 1.1 });
+        boxes.push({
+          x: 0,
+          halfW: 0.9,
+          minY: 1.16,
+          maxY: 2.18,
+          halfD: 0.32,
+          followMesh: beamGroup,
+        });
+      }
     }
 
     return {
@@ -1763,7 +1956,13 @@ export class ObstacleManager {
       }
       ev.allBoxes[0].x = lx;
       ev.boxes.push(ev.allBoxes[0]);
-    } else if (type === 'shadow_barrier' || type === 'hanging_chains') {
+    } else if (
+      type === 'shadow_barrier' ||
+      type === 'hanging_chains' ||
+      type === 'swinging_lanterns' ||
+      type === 'hanging_branches' ||
+      type === 'suspended_beam'
+    ) {
       const spanAll = difficulty > 0.25 || Math.random() < 0.7;
       const lanes = spanAll ? [0, 1, 2] : this._pickBlockedLanes(2).blocked;
       for (let i = 0; i < ev.slots.length; i++) {
@@ -1773,6 +1972,7 @@ export class ObstacleManager {
           const lx = CONFIG.LANES[lanes[i]];
           ev.slots[i].position.x = lx;
           ev.allBoxes[i].x = lx;
+          ev.allBoxes[i].baseX = lx;
           ev.boxes.push(ev.allBoxes[i]);
         }
       }
@@ -1854,8 +2054,39 @@ export class ObstacleManager {
         part.mesh.position.y =
           part.baseY + Math.sin(this.elapsed * 4.2 + part.phase) * 0.14;
       } else if (part.kind === 'swing_chain') {
-        part.pivot.rotation.z =
-          Math.sin(this.elapsed * 3.2 + part.phase) * 0.14;
+        const theta =
+          0.22 * Math.sin(this.elapsed * 2.7 + part.phase) +
+          0.045 * Math.sin(this.elapsed * 5.6 + part.phase * 0.7);
+        part.pivot.rotation.z = theta;
+        if (part.censer) {
+          part.censer.rotation.z = theta * 0.45;
+        }
+        if (part.box && part.box.baseX !== undefined) {
+          part.box.x = part.box.baseX + Math.sin(theta) * 1.15;
+        }
+      } else if (part.kind === 'swing_lantern') {
+        const theta =
+          0.24 * Math.sin(this.elapsed * 2.3 + part.phase) +
+          0.05 * Math.cos(this.elapsed * 4.9 + part.phase);
+        part.pivot.rotation.z = theta;
+        part.lantern.rotation.z = theta * 0.42;
+        const pulse = 0.72 + 0.38 * Math.sin(this.elapsed * 19 + part.phase * 2.1);
+        part.bulb.scale.setScalar(pulse > 0.35 ? pulse * 1.25 : 0.4);
+        if (part.box && part.box.baseX !== undefined) {
+          part.box.x = part.box.baseX + Math.sin(theta) * 1.35;
+        }
+      } else if (part.kind === 'sway_branch') {
+        const swayZ =
+          Math.sin(this.elapsed * 1.85 + part.phase) * 0.055 +
+          Math.sin(this.elapsed * 4.1 + part.phase) * 0.015;
+        const swayX = Math.cos(this.elapsed * 1.4 + part.phase) * 0.04;
+        part.bough.rotation.set(swayX, 0, swayZ);
+      } else if (part.kind === 'pendulum_beam') {
+        const theta = 0.24 * Math.sin(this.elapsed * 2.4 + part.phase);
+        part.beamGroup.position.z = 1.82 * Math.sin(theta);
+        part.beamGroup.position.y = 3.4 - 1.82 * Math.cos(theta);
+        part.beamGroup.rotation.x = -theta * 0.55;
+        part.chainRig.rotation.x = -theta;
       } else if (part.kind === 'fall_pillar') {
         const triggerZ = -Math.max(40, speed * 2.2);
         if (z > triggerZ && part.progress < 1) {
@@ -1945,7 +2176,10 @@ export class ObstacleManager {
         ev.type === 'broken_cart' ||
         ev.type === 'wrecked_carriage' ||
         ev.type === 'damaged_lamp' ||
-        ev.type === 'fallen_structure')
+        ev.type === 'fallen_structure' ||
+        ev.type === 'swinging_lanterns' ||
+        ev.type === 'hanging_branches' ||
+        ev.type === 'suspended_beam')
     ) {
       ev.triggerSoundPlayed = true;
       this.onObstacleTrigger(ev.type, ev.boxes[0]?.x ?? 0);

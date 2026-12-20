@@ -193,7 +193,7 @@ export const CONFIG = {
       rimColor: 0x5c76a8,
       skyVisible: 1,
       sunGlow: 1,
-      obstacles: ['falling_pillar', 'collapsing_tunnel', 'fire_wall', 'broken_bridge', 'iron_spikes', 'fallen_structure'],
+      obstacles: ['falling_pillar', 'collapsing_tunnel', 'fire_wall', 'broken_bridge', 'iron_spikes', 'fallen_structure', 'hanging_chains', 'swinging_lanterns', 'suspended_beam'],
     },
     {
       id: 'haunted_forest',
@@ -209,7 +209,7 @@ export const CONFIG = {
       rimColor: 0x3b7068,
       skyVisible: 1,
       sunGlow: 0,
-      obstacles: ['falling_tree', 'cursed_statue', 'spiked_barricade', 'shadow_barrier', 'iron_spikes', 'broken_cart', 'abandoned_vehicle'],
+      obstacles: ['falling_tree', 'cursed_statue', 'spiked_barricade', 'shadow_barrier', 'iron_spikes', 'broken_cart', 'abandoned_vehicle', 'hanging_branches', 'swinging_lanterns', 'suspended_beam'],
     },
     {
       id: 'dead_village',
@@ -225,7 +225,7 @@ export const CONFIG = {
       rimColor: 0x8f412a,
       skyVisible: 1,
       sunGlow: 0.25,
-      obstacles: ['fire_wall', 'spiked_barricade', 'broken_bridge', 'cracked_road', 'shadow_barrier', 'broken_cart', 'abandoned_vehicle', 'damaged_lamp', 'wrecked_carriage', 'fallen_structure'],
+      obstacles: ['fire_wall', 'spiked_barricade', 'broken_bridge', 'cracked_road', 'shadow_barrier', 'broken_cart', 'abandoned_vehicle', 'damaged_lamp', 'wrecked_carriage', 'fallen_structure', 'swinging_lanterns', 'hanging_branches', 'suspended_beam'],
     },
     {
       id: 'forbidden_cave',
@@ -241,7 +241,7 @@ export const CONFIG = {
       rimColor: 0x563f9e,
       skyVisible: 0,
       sunGlow: 0,
-      obstacles: ['collapsing_tunnel', 'falling_pillar', 'broken_bridge', 'underground_crystal', 'shadow_barrier'],
+      obstacles: ['collapsing_tunnel', 'falling_pillar', 'broken_bridge', 'underground_crystal', 'shadow_barrier', 'hanging_chains', 'suspended_beam'],
     },
     {
       id: 'haunted_palace',
@@ -257,7 +257,7 @@ export const CONFIG = {
       rimColor: 0x8c2f4f,
       skyVisible: 1,
       sunGlow: 0,
-      obstacles: ['shadow_barrier', 'broken_bridge', 'iron_spikes', 'fire_wall', 'collapsing_tunnel', 'cursed_statue', 'wrecked_carriage', 'damaged_lamp', 'fallen_structure'],
+      obstacles: ['shadow_barrier', 'broken_bridge', 'iron_spikes', 'fire_wall', 'collapsing_tunnel', 'cursed_statue', 'wrecked_carriage', 'damaged_lamp', 'fallen_structure', 'swinging_lanterns', 'hanging_chains', 'suspended_beam'],
     },
   ],
 };
