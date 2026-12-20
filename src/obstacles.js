@@ -129,6 +129,25 @@ function createRustedIronTexture() {
   });
 }
 
+function createRustedVehicleTexture() {
+  return makeCanvasTexture(256, 977, (ctx, size, rand) => {
+    ctx.fillStyle = '#252b30';
+    ctx.fillRect(0, 0, size, size);
+    for (let i = 0; i < 650; i++) {
+      const rust = rand() > 0.48;
+      ctx.fillStyle = rust
+        ? `rgba(${Math.floor(84 + rand() * 54)},${Math.floor(32 + rand() * 24)},${Math.floor(16 + rand() * 14)},0.52)`
+        : 'rgba(18, 22, 26, 0.52)';
+      ctx.beginPath();
+      ctx.arc(rand() * size, rand() * size, 3 + rand() * 12, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(10, 12, 15, 0.72)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(4, 4, size - 8, size - 8);
+  });
+}
+
 function createCoffinGeometry(length = 1.54, shoulderW = 0.72, depth = 0.36) {
   const hw = shoulderW * 0.5;
   const headW = hw * 0.66;
@@ -198,6 +217,11 @@ export const OBSTACLE_TYPES = [
   'collapsing_platform',
   'broken_stairs',
   'falling_wood_bridge',
+  'abandoned_vehicle',
+  'broken_cart',
+  'wrecked_carriage',
+  'damaged_lamp',
+  'fallen_structure',
 ];
 
 // Direct serious collisions end the run without shield; lighter grazes escalate ghost pressure rapidly
@@ -220,6 +244,11 @@ const OBSTACLE_SEVERITY = {
   collapsing_platform: 0.7,
   broken_stairs: 0.6,
   falling_wood_bridge: 0.72,
+  abandoned_vehicle: 0.72,
+  broken_cart: 0.62,
+  wrecked_carriage: 0.74,
+  damaged_lamp: 0.62,
+  fallen_structure: 0.74,
 };
 
 export const ROUTE_CONFIGS = {
@@ -234,6 +263,7 @@ export const ROUTE_CONFIGS = {
       'broken_bridge',
       'cursed_statue',
       'iron_spikes',
+      'fallen_structure',
     ],
   },
   center: {
@@ -247,6 +277,8 @@ export const ROUTE_CONFIGS = {
       'collapsing_platform',
       'falling_pillar',
       'shadow_barrier',
+      'broken_cart',
+      'wrecked_carriage',
     ],
   },
   right: {
@@ -259,6 +291,8 @@ export const ROUTE_CONFIGS = {
       'falling_tree',
       'ancient_gate',
       'spiked_barricade',
+      'abandoned_vehicle',
+      'damaged_lamp',
     ],
   },
 };
@@ -282,6 +316,11 @@ const EVENT_LABELS = {
   collapsing_platform: 'Collapsing Crypt Slabs — Stay on Lit Slab!',
   broken_stairs: 'Abandoned Coffins — Jump or Switch Lanes!',
   falling_wood_bridge: 'Rotting Rope Bridge — Jump!',
+  abandoned_vehicle: 'Abandoned Rusted Wreck — Switch Lanes!',
+  broken_cart: 'Broken Wooden Cart — Switch Lanes!',
+  wrecked_carriage: 'Wrecked Gothic Carriage — Switch Lanes!',
+  damaged_lamp: 'Fallen Street Lamp — Avoid Curb Lane!',
+  fallen_structure: 'Collapsed Building Ruins — Follow Lit Path!',
   branching_route: 'Split Path Ahead — Choose Left, Center, or Right Route!',
 };
 
@@ -346,6 +385,7 @@ export class ObstacleManager {
     const stoneBump = this._track(createStoneReliefBumpTexture());
     const woodTex = this._track(createRottedWoodTexture());
     const rustTex = this._track(createRustedIronTexture());
+    const vehicleTex = this._track(createRustedVehicleTexture());
 
     this.shared = {
       // Warning & Path Indicators
@@ -466,6 +506,47 @@ export class ObstacleManager {
           roughness: 0.78,
         })
       ),
+      rustedBodyMat: this._track(
+        new THREE.MeshStandardMaterial({
+          color: 0x3b444c,
+          map: vehicleTex,
+          bumpMap: stoneBump,
+          bumpScale: 0.025,
+          roughness: 0.68,
+          metalness: 0.52,
+        })
+      ),
+      carriageMat: this._track(
+        new THREE.MeshStandardMaterial({
+          color: 0x221b1e,
+          map: woodTex,
+          bumpMap: woodTex,
+          bumpScale: 0.025,
+          roughness: 0.72,
+          metalness: 0.25,
+        })
+      ),
+      tireMat: this._track(
+        new THREE.MeshStandardMaterial({
+          color: 0x111216,
+          roughness: 0.94,
+        })
+      ),
+      darkGlassMat: this._track(
+        new THREE.MeshStandardMaterial({
+          color: 0x0b1016,
+          roughness: 0.18,
+          metalness: 0.8,
+        })
+      ),
+      lampGlowMat: this._track(
+        new THREE.MeshStandardMaterial({
+          color: 0xffb357,
+          emissive: 0xd96b1f,
+          emissiveIntensity: 1.6,
+          roughness: 0.35,
+        })
+      ),
       crystalMat: this._track(
         new THREE.MeshStandardMaterial({
           color: 0x70e8ff,
@@ -540,6 +621,26 @@ export class ObstacleManager {
       woodPlankGeo: this._track(new THREE.BoxGeometry(1.85, 0.14, 0.45)),
       routePillarGeo: this._track(new THREE.CylinderGeometry(0.14, 0.18, 4.0, 6)),
       routeArchGeo: this._track(new THREE.BoxGeometry(2.1, 0.32, 0.4)),
+      // Vehicle, Cart, Carriage, Street Lamp & Fallen Structure Geometries
+      carChassisGeo: this._track(new THREE.BoxGeometry(1.48, 0.52, 2.24)),
+      carCabinGeo: this._track(new THREE.BoxGeometry(1.3, 0.46, 1.12)),
+      carBumperGeo: this._track(new THREE.BoxGeometry(1.52, 0.13, 0.14)),
+      carWheelGeo: this._track(new THREE.CylinderGeometry(0.28, 0.28, 0.18, 12)),
+      cartBedGeo: this._track(new THREE.BoxGeometry(1.32, 0.12, 1.54)),
+      cartWallGeo: this._track(new THREE.BoxGeometry(0.08, 0.36, 1.54)),
+      cartWheelRimGeo: this._track(new THREE.TorusGeometry(0.45, 0.048, 6, 14)),
+      cartSpokeGeo: this._track(new THREE.CylinderGeometry(0.025, 0.028, 0.86, 5)),
+      barrelGeo: this._track(new THREE.CylinderGeometry(0.22, 0.25, 0.58, 10)),
+      carriageBodyGeo: this._track(new THREE.BoxGeometry(1.38, 1.14, 1.52)),
+      carriageRoofGeo: this._track(new THREE.BoxGeometry(1.46, 0.2, 1.62)),
+      carriageSeatGeo: this._track(new THREE.BoxGeometry(1.2, 0.26, 0.44)),
+      carriageRearWheelGeo: this._track(new THREE.TorusGeometry(0.55, 0.052, 6, 14)),
+      lampBaseGeo: this._track(new THREE.CylinderGeometry(0.18, 0.26, 0.46, 8)),
+      lampPoleGeo: this._track(new THREE.CylinderGeometry(0.065, 0.125, 2.55, 8)),
+      lampHeadGeo: this._track(new THREE.CylinderGeometry(0.22, 0.14, 0.42, 6)),
+      lampBulbGeo: this._track(new THREE.OctahedronGeometry(0.11, 0)),
+      ruinWallGeo: this._track(new THREE.BoxGeometry(1.66, 1.48, 0.82)),
+      ruinBeamGeo: this._track(new THREE.BoxGeometry(1.68, 0.16, 0.22)),
     };
   }
 
@@ -580,7 +681,7 @@ export class ObstacleManager {
     let pool;
     if (t < 30 && distance < 380) {
       // 0-30s: Simple, immediately readable obstacles
-      pool = ['fire_wall', 'spiked_barricade', 'shadow_barrier', 'broken_bridge'];
+      pool = ['fire_wall', 'spiked_barricade', 'shadow_barrier', 'broken_bridge', 'broken_cart'];
     } else if (t < 60 && distance < 860) {
       // 30-60s: Moderate lane-switching & agility hazards
       pool = [
@@ -592,6 +693,10 @@ export class ObstacleManager {
         'cursed_statue',
         'rolling_stone',
         'iron_spikes',
+        'broken_cart',
+        'abandoned_vehicle',
+        'damaged_lamp',
+        'wrecked_carriage',
       ];
     } else if (t < 90 && distance < 1450) {
       // 60-90s: Falling objects & complex obstacle variety
@@ -609,6 +714,11 @@ export class ObstacleManager {
         'cracked_road',
         'collapsing_platform',
         'falling_wood_bridge',
+        'abandoned_vehicle',
+        'broken_cart',
+        'wrecked_carriage',
+        'damaged_lamp',
+        'fallen_structure',
       ];
     } else {
       // 90-120s & 120s+ Extreme Survival: full hazard repertoire
@@ -618,7 +728,7 @@ export class ObstacleManager {
     const biome = biomeId
       ? CONFIG.BIOMES.find((b) => b.id === biomeId)
       : null;
-    if (biome && t >= 30 && Math.random() < 0.55) {
+    if (biome && t >= 20 && Math.random() < 0.72) {
       const biomePool = biome.obstacles.filter((obs) => pool.includes(obs));
       if (biomePool.length > 0) {
         pool = biomePool;
@@ -1294,6 +1404,259 @@ export class ObstacleManager {
         }
       }
       boxes.push({ x: 0, halfW: 3.85, minY: -0.2, maxY: 0.22, halfD: 0.75 });
+    } else if (type === 'abandoned_vehicle') {
+      // Rusted abandoned vehicle wreck with crushed roof, shattered glass & splayed wheel
+      severity = 0.44;
+      for (let s = 0; s < 2; s++) {
+        const slot = new THREE.Group();
+        this._addWarningPad(slot, 0, 0, 1.35);
+
+        const chassisGroup = new THREE.Group();
+        chassisGroup.rotation.z = 0.08;
+
+        const chassis = new THREE.Mesh(this.shared.carChassisGeo, this.shared.rustedBodyMat);
+        chassis.position.set(0, 0.42, 0);
+        chassis.castShadow = true;
+        chassisGroup.add(chassis);
+
+        const cabin = new THREE.Mesh(this.shared.carCabinGeo, this.shared.rustedBodyMat);
+        cabin.position.set(0, 0.9, -0.08);
+        cabin.rotation.z = -0.04;
+        cabin.castShadow = true;
+        chassisGroup.add(cabin);
+
+        const windshield = new THREE.Mesh(this.shared.fenceRailGeo, this.shared.darkGlassMat);
+        windshield.scale.set(0.7, 2.2, 0.8);
+        windshield.position.set(0, 0.86, 0.49);
+        windshield.rotation.x = -0.35;
+        chassisGroup.add(windshield);
+
+        for (const bSide of [-1, 1]) {
+          const bumper = new THREE.Mesh(this.shared.carBumperGeo, this.shared.rustedIronMat);
+          bumper.position.set(0, 0.24, bSide * 1.12);
+          bumper.rotation.z = bSide > 0 ? 0.12 : -0.05;
+          chassisGroup.add(bumper);
+        }
+
+        const wheelCoords = [
+          [-0.68, 0.28, -0.72, 0],
+          [0.68, 0.28, -0.72, 0],
+          [-0.68, 0.28, 0.72, 0],
+          [0.68, 0.26, 0.72, 0.35],
+        ];
+        for (const [wx, wy, wz, twist] of wheelCoords) {
+          const wheel = new THREE.Mesh(this.shared.carWheelGeo, this.shared.tireMat);
+          wheel.rotation.set(0, twist, Math.PI / 2);
+          wheel.position.set(wx, wy, wz);
+          wheel.castShadow = true;
+          chassisGroup.add(wheel);
+        }
+
+        slot.add(chassisGroup);
+        group.add(slot);
+        slots.push(slot);
+        boxes.push({ x: 0, halfW: 0.8, minY: 0, maxY: 1.24, halfD: 1.16 });
+      }
+    } else if (type === 'broken_cart') {
+      // Collapsed wooden village wagon tilted onto snapped axle with cargo barrel
+      severity = 0.38;
+      for (let s = 0; s < 2; s++) {
+        const slot = new THREE.Group();
+        this._addWarningPad(slot, 0, 0, 1.1);
+
+        const wagon = new THREE.Group();
+        wagon.rotation.set(0.06, 0.1, -0.18);
+        wagon.position.set(0, 0.42, 0);
+
+        const bed = new THREE.Mesh(this.shared.cartBedGeo, this.shared.woodMat);
+        bed.castShadow = true;
+        wagon.add(bed);
+
+        for (const sideX of [-0.62, 0.62]) {
+          const wall = new THREE.Mesh(this.shared.cartWallGeo, this.shared.woodMat);
+          wall.position.set(sideX, 0.22, 0);
+          wall.castShadow = true;
+          wagon.add(wall);
+        }
+
+        const barrel = new THREE.Mesh(this.shared.barrelGeo, this.shared.barkMat);
+        barrel.rotation.set(0.32, 0, 0.45);
+        barrel.position.set(-0.18, 0.36, -0.18);
+        barrel.castShadow = true;
+        wagon.add(barrel);
+
+        // Intact left spoked wheel
+        const wheelLeft = new THREE.Group();
+        wheelLeft.position.set(-0.7, 0.02, 0);
+        wheelLeft.rotation.y = Math.PI / 2;
+        const rimL = new THREE.Mesh(this.shared.cartWheelRimGeo, this.shared.rustedIronMat);
+        rimL.castShadow = true;
+        wheelLeft.add(rimL);
+        for (let sp = 0; sp < 3; sp++) {
+          const spoke = new THREE.Mesh(this.shared.cartSpokeGeo, this.shared.woodMat);
+          spoke.rotation.z = (sp * Math.PI) / 3;
+          wheelLeft.add(spoke);
+        }
+        wagon.add(wheelLeft);
+
+        slot.add(wagon);
+
+        // Collapsed detached right wheel lying beside cart
+        const brokenWheel = new THREE.Group();
+        brokenWheel.position.set(0.42, 0.18, 0.22);
+        brokenWheel.rotation.set(Math.PI / 2 - 0.35, 0.2, 0.15);
+        const rimR = new THREE.Mesh(this.shared.cartWheelRimGeo, this.shared.rustedIronMat);
+        rimR.castShadow = true;
+        brokenWheel.add(rimR);
+        for (let sp = 0; sp < 2; sp++) {
+          const spoke = new THREE.Mesh(this.shared.cartSpokeGeo, this.shared.woodMat);
+          spoke.rotation.z = (sp * Math.PI) / 2;
+          brokenWheel.add(spoke);
+        }
+        slot.add(brokenWheel);
+
+        group.add(slot);
+        slots.push(slot);
+        boxes.push({ x: 0, halfW: 0.78, minY: 0, maxY: 1.18, halfD: 0.84 });
+      }
+    } else if (type === 'wrecked_carriage') {
+      // Tilted gothic estate carriage with broken tall wheels & hanging ember lantern
+      severity = 0.44;
+      for (let s = 0; s < 2; s++) {
+        const slot = new THREE.Group();
+        this._addWarningPad(slot, 0, 0, 1.25);
+
+        const bodyGroup = new THREE.Group();
+        bodyGroup.rotation.z = 0.13;
+
+        const cab = new THREE.Mesh(this.shared.carriageBodyGeo, this.shared.carriageMat);
+        cab.position.set(0, 1.02, -0.05);
+        cab.castShadow = true;
+        bodyGroup.add(cab);
+
+        const roof = new THREE.Mesh(this.shared.carriageRoofGeo, this.shared.rustedIronMat);
+        roof.position.set(0, 1.7, -0.05);
+        roof.castShadow = true;
+        bodyGroup.add(roof);
+
+        const seat = new THREE.Mesh(this.shared.carriageSeatGeo, this.shared.woodMat);
+        seat.position.set(0, 0.82, 0.84);
+        seat.castShadow = true;
+        bodyGroup.add(seat);
+
+        const windowGlass = new THREE.Mesh(this.shared.fenceRailGeo, this.shared.darkGlassMat);
+        windowGlass.scale.set(0.45, 3.2, 0.8);
+        windowGlass.position.set(0, 1.18, 0.72);
+        bodyGroup.add(windowGlass);
+
+        const sideLantern = new THREE.Mesh(this.shared.lampBulbGeo, this.shared.lampGlowMat);
+        sideLantern.position.set(-0.72, 1.38, 0.65);
+        bodyGroup.add(sideLantern);
+        animParts.push({ kind: 'lamp_flicker', mesh: sideLantern, phase: s * 1.7 });
+
+        for (const wSide of [-1, 1]) {
+          const rWheel = new THREE.Group();
+          rWheel.position.set(wSide * 0.72, 0.56, -0.42);
+          rWheel.rotation.y = Math.PI / 2;
+          if (wSide > 0) rWheel.rotation.x = 0.28;
+          const rim = new THREE.Mesh(this.shared.carriageRearWheelGeo, this.shared.rustedIronMat);
+          rim.castShadow = true;
+          rWheel.add(rim);
+          for (let sp = 0; sp < 4; sp++) {
+            const spoke = new THREE.Mesh(this.shared.cartSpokeGeo, this.shared.woodMat);
+            spoke.scale.y = 1.24;
+            spoke.rotation.z = (sp * Math.PI) / 4;
+            rWheel.add(spoke);
+          }
+          bodyGroup.add(rWheel);
+        }
+
+        slot.add(bodyGroup);
+        group.add(slot);
+        slots.push(slot);
+        boxes.push({ x: 0, halfW: 0.86, minY: 0, maxY: 1.98, halfD: 1.02 });
+      }
+    } else if (type === 'damaged_lamp') {
+      // Roadside cast-iron street lamp snapped at curb & leaning into outer lane with flickering lantern
+      severity = 0.4;
+      const slot = new THREE.Group();
+      this._addWarningPad(slot, 0, 0, 1.0);
+      group.add(slot);
+      slots.push(slot);
+
+      const curbBase = new THREE.Mesh(this.shared.lampBaseGeo, this.shared.ironMat);
+      curbBase.position.set(-3.65, 0.23, 0);
+      curbBase.castShadow = true;
+      group.add(curbBase);
+
+      const pivot = new THREE.Group();
+      pivot.position.set(-3.65, 0.35, 0);
+
+      const pole = new THREE.Mesh(this.shared.lampPoleGeo, this.shared.rustedIronMat);
+      pole.position.y = 1.275;
+      pole.castShadow = true;
+      pivot.add(pole);
+
+      const lanternHead = new THREE.Mesh(this.shared.lampHeadGeo, this.shared.ironMat);
+      lanternHead.position.set(0.18, 2.38, 0);
+      lanternHead.rotation.z = 0.72;
+      lanternHead.castShadow = true;
+      pivot.add(lanternHead);
+
+      const bulb = new THREE.Mesh(this.shared.lampBulbGeo, this.shared.lampGlowMat);
+      bulb.position.set(0.18, 2.35, 0);
+      pivot.add(bulb);
+
+      group.add(pivot);
+      animParts.push({
+        kind: 'lamp_control',
+        curbBase,
+        pivot,
+        bulb,
+        phase: Math.random() * Math.PI * 2,
+      });
+      boxes.push({ x: 0, halfW: 0.84, minY: 0, maxY: 1.88, halfD: 0.36 });
+    } else if (type === 'fallen_structure') {
+      // Collapsed ruined masonry wall & shattered roof rafters blocking 2 lanes with lit clear path
+      severity = 0.46;
+      safeIndicator = new THREE.Group();
+      this._addSafeIndicator(safeIndicator, 0);
+      group.add(safeIndicator);
+
+      for (let s = 0; s < 2; s++) {
+        const slot = new THREE.Group();
+        this._addWarningPad(slot, 0, 0, 1.15);
+
+        const wall = new THREE.Mesh(this.shared.ruinWallGeo, this.shared.crackedStoneMat);
+        wall.position.set(0, 0.74, 0);
+        wall.rotation.z = s === 0 ? 0.08 : -0.07;
+        wall.castShadow = true;
+        slot.add(wall);
+
+        const beamA = new THREE.Mesh(this.shared.ruinBeamGeo, this.shared.woodMat);
+        beamA.position.set(0, 1.62, 0.14);
+        beamA.rotation.set(0.15, 0, -0.22);
+        beamA.castShadow = true;
+        slot.add(beamA);
+
+        const beamB = new THREE.Mesh(this.shared.ruinBeamGeo, this.shared.barkMat);
+        beamB.position.set(0, 1.72, -0.18);
+        beamB.rotation.set(-0.12, 0, 0.28);
+        beamB.castShadow = true;
+        slot.add(beamB);
+
+        for (let r = -1; r <= 1; r++) {
+          const rock = new THREE.Mesh(this.shared.rubbleGeo, this.shared.stoneMat);
+          rock.scale.setScalar(1.35);
+          rock.position.set(r * 0.55, 0.2, (r % 2 === 0 ? 1 : -1) * 0.42);
+          rock.rotation.set(r, r * 0.5, 0.4);
+          slot.add(rock);
+        }
+
+        group.add(slot);
+        slots.push(slot);
+        boxes.push({ x: 0, halfW: 0.88, minY: 0, maxY: 2.08, halfD: 0.58 });
+      }
     }
 
     return {
@@ -1361,7 +1724,10 @@ export class ObstacleManager {
       type === 'spiked_barricade' ||
       type === 'underground_crystal' ||
       type === 'cracked_road' ||
-      type === 'broken_stairs'
+      type === 'broken_stairs' ||
+      type === 'abandoned_vehicle' ||
+      type === 'broken_cart' ||
+      type === 'wrecked_carriage'
     ) {
       const count = difficulty > 0.32 && Math.random() < 0.55 ? 2 : 1;
       const { blocked } = this._pickBlockedLanes(count);
@@ -1375,6 +1741,17 @@ export class ObstacleManager {
           ev.boxes.push(ev.allBoxes[i]);
         }
       }
+    } else if (type === 'damaged_lamp') {
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const blockedLane = side < 0 ? 0 : 2;
+      const lx = CONFIG.LANES[blockedLane];
+      ev.slots[0].position.x = lx;
+      ev.allBoxes[0].x = lx;
+      ev.boxes.push(ev.allBoxes[0]);
+      const lampAnim = ev.animParts[0];
+      lampAnim.curbBase.position.x = side * 3.65;
+      lampAnim.pivot.position.set(side * 3.65, 0.35, 0);
+      lampAnim.pivot.rotation.z = side * 0.94;
     } else if (type === 'falling_pillar' || type === 'rolling_stone') {
       const { blocked } = this._pickBlockedLanes(1);
       const lx = CONFIG.LANES[blocked[0]];
@@ -1434,7 +1811,8 @@ export class ObstacleManager {
       type === 'cursed_statue' ||
       type === 'ancient_gate' ||
       type === 'narrow_passage' ||
-      type === 'collapsing_platform'
+      type === 'collapsing_platform' ||
+      type === 'fallen_structure'
     ) {
       const { blocked, safe } = this._pickBlockedLanes(2);
       ev.safeIndicator.position.x = CONFIG.LANES[safe[0]];
@@ -1541,6 +1919,12 @@ export class ObstacleManager {
           part.mesh.position.y = THREE.MathUtils.lerp(0.06, -1.35, part.progress * part.progress);
           part.mesh.rotation.x = (part.dir || 1) * part.progress * 0.65;
         }
+      } else if (part.kind === 'lamp_flicker') {
+        const pulse = 0.6 + 0.5 * Math.sin(this.elapsed * 21 + part.phase);
+        part.mesh.scale.setScalar(pulse > 0.25 ? pulse : 0.15);
+      } else if (part.kind === 'lamp_control') {
+        const pulse = 0.55 + 0.55 * Math.sin(this.elapsed * 24 + part.phase);
+        part.bulb.scale.setScalar(pulse > 0.3 ? pulse : 0.12);
       }
     }
 
@@ -1556,7 +1940,12 @@ export class ObstacleManager {
         ev.type === 'narrow_passage' ||
         ev.type === 'underground_crystal' ||
         ev.type === 'cracked_road' ||
-        ev.type === 'broken_stairs')
+        ev.type === 'broken_stairs' ||
+        ev.type === 'abandoned_vehicle' ||
+        ev.type === 'broken_cart' ||
+        ev.type === 'wrecked_carriage' ||
+        ev.type === 'damaged_lamp' ||
+        ev.type === 'fallen_structure')
     ) {
       ev.triggerSoundPlayed = true;
       this.onObstacleTrigger(ev.type, ev.boxes[0]?.x ?? 0);

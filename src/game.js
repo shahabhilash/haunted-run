@@ -221,6 +221,7 @@ export class Game {
         this.audio.playStoneCrash(pan);
         break;
       case 'falling_tree':
+      case 'broken_cart':
         this.audio.playTreeCrack(pan);
         break;
       case 'shadow_barrier':
@@ -230,7 +231,13 @@ export class Game {
       case 'iron_spikes':
       case 'cursed_statue':
       case 'underground_crystal':
+      case 'fallen_structure':
         this.audio.playStoneCrash(pan);
+        break;
+      case 'abandoned_vehicle':
+      case 'wrecked_carriage':
+      case 'damaged_lamp':
+        this.audio.playChainsMoving(pan, 0.75);
         break;
       default:
         break;
