@@ -435,6 +435,50 @@ body {
   box-shadow: none;
 }
 
+.hud-shield {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34rem;
+  padding: 0.36rem 0.68rem;
+  border-radius: 7px;
+  border: 1px solid rgba(154, 216, 232, 0.56);
+  background: rgba(10, 18, 26, 0.78);
+  color: #cff2fc;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  backdrop-filter: blur(6px);
+}
+
+.hud-shield[hidden] {
+  display: none;
+}
+
+.shield-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #9ad8e8;
+  box-shadow: 0 0 8px rgba(154, 216, 232, 0.9);
+}
+
+.shield-time {
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+}
+
+.hud-shield.expiring {
+  border-color: rgba(255, 180, 72, 0.75);
+  color: #ffe2a8;
+  animation: dangerPulse 0.35s infinite alternate ease-in-out;
+}
+
+.hud-shield.expiring .shield-dot {
+  background: #ffb84d;
+  box-shadow: 0 0 8px rgba(255, 184, 77, 0.95);
+}
+
 /* Danger Indicator - Hidden unless Ghost approaches */
 .danger-indicator {
   justify-self: center;

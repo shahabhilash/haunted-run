@@ -30,6 +30,8 @@ const dangerLabel = document.getElementById('danger-label');
 const hudDistance = document.getElementById('hud-distance');
 const ammoPill = document.getElementById('ammo-pill');
 const hudAmmo = document.getElementById('hud-ammo');
+const shieldPill = document.getElementById('shield-pill');
+const hudShieldTime = document.getElementById('hud-shield-time');
 const shootBtn = document.getElementById('shoot-btn');
 const shootBtnAmmo = document.getElementById('shoot-btn-ammo');
 const startBtn = document.getElementById('start-btn');
@@ -131,6 +133,10 @@ function updateUIForState(state) {
     distortionOverlay.style.opacity = '0';
     banishFlashEl.style.opacity = '0';
     dangerIndicator.classList.remove('visible');
+    if (shieldPill) {
+      shieldPill.setAttribute('hidden', '');
+      shieldPill.classList.remove('expiring');
+    }
   }
 }
 
@@ -239,6 +245,7 @@ function updateHud({
   defeatedGhosts = 0,
   dodged = 0,
   nearMisses = 0,
+  shieldTimer = 0,
 }) {
   terrorVignette.style.opacity = terrorIntensity.toFixed(3);
   distortionOverlay.style.opacity = distortionIntensity.toFixed(3);
@@ -250,6 +257,17 @@ function updateHud({
   ammoPill.classList.toggle('low', ammo > 0 && ammo <= 2);
   ammoPill.classList.toggle('empty', ammo <= 0 || ammoEmptyFlash > 0);
   shootBtn.classList.toggle('empty', ammo <= 0 || ammoEmptyFlash > 0);
+
+  if (shieldPill && hudShieldTime) {
+    if (shieldTimer > 0) {
+      shieldPill.removeAttribute('hidden');
+      hudShieldTime.textContent = `${shieldTimer.toFixed(1)}s`;
+      shieldPill.classList.toggle('expiring', shieldTimer <= 1.8);
+    } else {
+      shieldPill.setAttribute('hidden', '');
+      shieldPill.classList.remove('expiring');
+    }
+  }
 
   dangerIndicator.classList.toggle('visible', Boolean(dangerActive));
   if (dangerActive) {

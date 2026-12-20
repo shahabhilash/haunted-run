@@ -571,29 +571,48 @@ export class Player {
     this.rightAnkle = rightLegParts.ankle;
     this.pelvisPivot.add(this.rightLeg);
 
-    // Shield Protection Ward (subtle pale amber ward around protagonist)
+    // Shield Protection Ward (clear spectral sphere + orbiting ring, hides on expiry)
     const shieldGeo = this._track(new THREE.SphereGeometry(1.12, 16, 14));
     this.shieldMat = this._track(
       new THREE.MeshBasicMaterial({
-        color: 0xdccaa4,
+        color: 0x9ad8e8,
         transparent: true,
-        opacity: 0.16,
+        opacity: 0.32,
         wireframe: true,
       })
     );
     this.shieldAura = new THREE.Mesh(shieldGeo, this.shieldMat);
     this.shieldAura.position.y = 1.02;
     this.shieldAura.visible = false;
+
+    const shieldRingGeo = this._track(new THREE.TorusGeometry(1.18, 0.032, 6, 28));
+    this.shieldRingMat = this._track(
+      new THREE.MeshBasicMaterial({
+        color: 0xc2f0ff,
+        transparent: true,
+        opacity: 0.62,
+      })
+    );
+    this.shieldRing = new THREE.Mesh(shieldRingGeo, this.shieldRingMat);
+    this.shieldRing.rotation.x = Math.PI * 0.38;
+    this.shieldAura.add(this.shieldRing);
+
     this.group.add(this.shieldAura);
 
     this.hasShieldVisual = false;
     this.hasBoostVisual = false;
+    this.shieldRemaining = 0;
   }
 
-  setPowerUpVisuals({ hasShield, hasBoost }) {
-    this.hasShieldVisual = hasShield;
-    this.hasBoostVisual = hasBoost;
-    this.shieldAura.visible = hasShield;
+  setPowerUpVisuals({ hasShield, hasBoost, shieldRemaining = 0 }) {
+    this.hasShieldVisual = Boolean(hasShield);
+    this.hasBoostVisual = Boolean(hasBoost);
+    this.shieldRemaining = this.hasShieldVisual ? shieldRemaining : 0;
+    this.shieldAura.visible = this.hasShieldVisual;
+    if (!this.hasShieldVisual) {
+      this.shieldMat.opacity = 0;
+      this.shieldRingMat.opacity = 0;
+    }
   }
 
   moveLeft() {
@@ -796,8 +815,18 @@ export class Player {
     );
 
     if (this.hasShieldVisual) {
-      this.shieldAura.rotation.y += dt * 1.8;
+      this.shieldAura.rotation.y += dt * 1.9;
+      this.shieldRing.rotation.z -= dt * 2.4;
       this.shieldAura.scale.setScalar(1 + Math.sin(this.animTime * 6) * 0.04);
+      // Warn player cleanly during the final 1.8s before protection expires
+      if (this.shieldRemaining > 0 && this.shieldRemaining <= 1.8) {
+        const flicker = 0.5 + 0.5 * Math.sin(this.animTime * 24);
+        this.shieldMat.opacity = 0.12 + flicker * 0.28;
+        this.shieldRingMat.opacity = 0.18 + flicker * 0.58;
+      } else {
+        this.shieldMat.opacity = 0.3 + Math.sin(this.animTime * 5) * 0.05;
+        this.shieldRingMat.opacity = 0.62;
+      }
     }
 
     if (this.isFalling) {

@@ -832,10 +832,16 @@ export class Game {
       this.distance += stepDist;
       this.score +=
         stepDist * CONFIG.PROGRESSION.SCORE_PER_METER * this.getMultiplier();
+      if (this.shieldTimer > 0) {
+        this.shieldTimer = Math.max(0, this.shieldTimer - dt);
+        if (this.shieldTimer === 0) {
+          this.eventAlert = 'Shield Ward Faded!';
+          this.eventAlertTimer = 1.4;
+        }
+      }
+      if (this.boostTimer > 0) this.boostTimer = Math.max(0, this.boostTimer - dt);
     }
 
-    if (this.shieldTimer > 0) this.shieldTimer = Math.max(0, this.shieldTimer - dt);
-    if (this.boostTimer > 0) this.boostTimer = Math.max(0, this.boostTimer - dt);
     if (this.hitCooldownTimer > 0) {
       this.hitCooldownTimer = Math.max(0, this.hitCooldownTimer - dt);
     }
@@ -915,6 +921,7 @@ export class Game {
     this.player.setPowerUpVisuals({
       hasShield: this.shieldTimer > 0,
       hasBoost: this.boostTimer > 0,
+      shieldRemaining: this.shieldTimer,
     });
     this.player.update(dt, isPlaying && !isCatchSequence, activeSpeed);
     const currentSurface = this._getCurrentSurface();
