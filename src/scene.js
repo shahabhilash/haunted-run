@@ -92,16 +92,18 @@ export class HauntedScene {
     );
     this.scene.add(this.hemiLight);
 
-    // Cinematic moonlight casting long shadows across the temple road
-    this.moonLight = new THREE.DirectionalLight(CONFIG.COLORS.MOONLIGHT, 1.5);
-    this.moonLight.position.set(-16, 26, 12);
+    // Cinematic moonlight casting long shadows across the approaching road
+    this.moonLight = new THREE.DirectionalLight(CONFIG.COLORS.MOONLIGHT, 1.55);
+    this.moonLight.position.set(-16, 28, -2);
+    this.moonLight.target.position.set(0, 0, -14);
+    this.scene.add(this.moonLight.target);
     this.moonLight.castShadow = true;
 
     const shadowRes = window.innerWidth > 768 ? 2048 : 1024;
     this.moonLight.shadow.mapSize.set(shadowRes, shadowRes);
     this.moonLight.shadow.camera.near = 2;
-    this.moonLight.shadow.camera.far = 85;
-    const d = 26;
+    this.moonLight.shadow.camera.far = 96;
+    const d = 34;
     this.moonLight.shadow.camera.left = -d;
     this.moonLight.shadow.camera.right = d;
     this.moonLight.shadow.camera.top = d;
@@ -109,8 +111,11 @@ export class HauntedScene {
     this.moonLight.shadow.bias = -0.0005;
     this.scene.add(this.moonLight);
 
-    this.rimLight = new THREE.DirectionalLight(CONFIG.COLORS.RIM_LIGHT, 0.48);
-    this.rimLight.position.set(12, 9, -28);
+    // Cold atmospheric rim light to separate dark horror obstacle silhouettes against night fog
+    this.rimLight = new THREE.DirectionalLight(CONFIG.COLORS.RIM_LIGHT, 0.78);
+    this.rimLight.position.set(10, 9, -32);
+    this.rimLight.target.position.set(0, 1, 0);
+    this.scene.add(this.rimLight.target);
     this.scene.add(this.rimLight);
 
     // Dramatic chase-sequence crimson accent light behind the runner

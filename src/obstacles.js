@@ -48,6 +48,15 @@ function createWeatheredStoneTexture() {
       ctx.arc(rand() * size, rand() * size, 6 + rand() * 14, 0, Math.PI * 2);
       ctx.fill();
     }
+    // Subtle chiseled stone edge highlights so carved tombstones & walls catch moonlight
+    ctx.strokeStyle = 'rgba(116, 124, 140, 0.34)';
+    ctx.lineWidth = 1.5;
+    for (let y = 16; y < size; y += 64) {
+      ctx.beginPath();
+      ctx.moveTo(8, y);
+      ctx.lineTo(size - 8, y);
+      ctx.stroke();
+    }
     // Deep weathered cracks
     ctx.strokeStyle = 'rgba(10, 12, 16, 0.78)';
     ctx.lineWidth = 1.5;
@@ -97,6 +106,11 @@ function createRottedWoodTexture() {
       const shade = Math.floor(24 + rand() * 34);
       ctx.fillStyle = `rgba(${shade + 16},${shade + 6},${shade},0.65)`;
       ctx.fillRect(x, 0, 1 + rand() * 3, size);
+      if (i % 7 === 0) {
+        // Subtle weathered dry-wood ridge highlight
+        ctx.fillStyle = 'rgba(108, 94, 78, 0.24)';
+        ctx.fillRect(x + 1, 0, 1, size);
+      }
     }
     // Wood knots & damp rot stains
     for (let i = 0; i < 12; i++) {
@@ -125,6 +139,16 @@ function createRustedIronTexture() {
       ctx.beginPath();
       ctx.arc(rand() * size, rand() * size, 3 + rand() * 11, 0, Math.PI * 2);
       ctx.fill();
+    }
+    // Brushed metallic edge wear glints
+    ctx.strokeStyle = 'rgba(136, 146, 158, 0.28)';
+    ctx.lineWidth = 1.2;
+    for (let s = 0; s < 18; s++) {
+      const y = rand() * size;
+      ctx.beginPath();
+      ctx.moveTo(rand() * size * 0.4, y);
+      ctx.lineTo(size * 0.4 + rand() * size * 0.55, y + (rand() - 0.5) * 14);
+      ctx.stroke();
     }
   });
 }
@@ -516,93 +540,93 @@ export class ObstacleManager {
       safeStripGeo: this._track(new THREE.PlaneGeometry(1.35, 4.8)),
       chevronGeo: this._track(new THREE.PlaneGeometry(0.75, 0.45)),
 
-      // Realistic Horror Surface Materials
+      // Realistic Horror Surface Materials with subtle moonlit rim & texture relief
       stoneMat: this._track(
         new THREE.MeshStandardMaterial({
-          color: 0x424753,
+          color: 0x4b515e,
           map: stoneTex,
           bumpMap: stoneBump,
-          bumpScale: 0.045,
-          roughness: 0.94,
+          bumpScale: 0.06,
+          roughness: 0.84,
         })
       ),
       crackedStoneMat: this._track(
         new THREE.MeshStandardMaterial({
-          color: 0x3b3134,
+          color: 0x42373b,
           map: stoneTex,
           bumpMap: stoneBump,
-          bumpScale: 0.055,
-          roughness: 0.92,
+          bumpScale: 0.065,
+          roughness: 0.86,
         })
       ),
       woodMat: this._track(
         new THREE.MeshStandardMaterial({
-          color: 0x483225,
+          color: 0x52392b,
           map: woodTex,
           bumpMap: woodTex,
-          bumpScale: 0.035,
-          roughness: 0.95,
+          bumpScale: 0.05,
+          roughness: 0.88,
         })
       ),
       ironMat: this._track(
         new THREE.MeshStandardMaterial({
-          color: 0x262930,
+          color: 0x313640,
           map: rustTex,
           bumpMap: stoneBump,
-          bumpScale: 0.025,
-          roughness: 0.56,
-          metalness: 0.72,
+          bumpScale: 0.035,
+          roughness: 0.44,
+          metalness: 0.78,
         })
       ),
       rustedIronMat: this._track(
         new THREE.MeshStandardMaterial({
-          color: 0x4d2a20,
+          color: 0x593226,
           map: rustTex,
           bumpMap: stoneBump,
-          bumpScale: 0.04,
-          roughness: 0.78,
-          metalness: 0.55,
+          bumpScale: 0.05,
+          roughness: 0.62,
+          metalness: 0.64,
         })
       ),
       barkMat: this._track(
         new THREE.MeshStandardMaterial({
-          color: 0x32241c,
+          color: 0x382820,
           map: woodTex,
           bumpMap: woodTex,
-          bumpScale: 0.05,
-          roughness: 0.96,
+          bumpScale: 0.06,
+          roughness: 0.92,
         })
       ),
       mossMat: this._track(
         new THREE.MeshStandardMaterial({
-          color: 0x233322,
-          roughness: 0.95,
+          color: 0x283a26,
+          roughness: 0.92,
         })
       ),
       boneMat: this._track(
         new THREE.MeshStandardMaterial({
-          color: 0x9c927d,
-          roughness: 0.78,
+          color: 0xb4aa92,
+          roughness: 0.68,
         })
       ),
       rustedBodyMat: this._track(
         new THREE.MeshStandardMaterial({
-          color: 0x3b444c,
+          color: 0x444e58,
           map: vehicleTex,
           bumpMap: stoneBump,
-          bumpScale: 0.025,
-          roughness: 0.68,
-          metalness: 0.52,
+          bumpScale: 0.035,
+          roughness: 0.56,
+          metalness: 0.58,
         })
       ),
       carriageMat: this._track(
         new THREE.MeshStandardMaterial({
-          color: 0x221b1e,
+          color: 0x2a2126,
           map: woodTex,
           bumpMap: woodTex,
-          bumpScale: 0.025,
-          roughness: 0.72,
-          metalness: 0.25,
+          bumpScale: 0.035,
+          roughness: 0.64,
+          metalness: 0.32,
         })
       ),
       tireMat: this._track(
@@ -876,6 +900,24 @@ export class ObstacleManager {
     return { blocked, safe };
   }
 
+  _enableObstacleShadows(group) {
+    // Enable realistic cast & self-receive shadows on all solid obstacle surfaces once at template creation
+    group.traverse((obj) => {
+      if (
+        obj.isMesh &&
+        obj.material !== this.shared.dangerGlowMat &&
+        obj.material !== this.shared.safePathMat &&
+        obj.material !== this.shared.chasmMat &&
+        obj.material !== this.shared.fireMat &&
+        obj.material !== this.shared.fireCoreMat &&
+        obj.material !== this.shared.lampGlowMat
+      ) {
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+      }
+    });
+  }
+
   getSpawnZ(speed) {
     return -Math.max(72, speed * 4.1);
   }
@@ -951,6 +993,8 @@ export class ObstacleManager {
       arch.position.set(lx, 3.98, 0.16);
       group.add(arch);
     }
+
+    this._enableObstacleShadows(group);
 
     return {
       type: 'branching_route',
@@ -2091,6 +2135,8 @@ export class ObstacleManager {
         });
       }
     }
+
+    this._enableObstacleShadows(group);
 
     return {
       type,
