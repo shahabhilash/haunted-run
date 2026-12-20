@@ -673,6 +673,7 @@ export class Game {
       (this.state === 'menu' || this.state === 'caught') &&
       (event.code === 'Enter' || event.code === 'Space')
     ) {
+      if (this.state === 'menu' && this.menuStartBlocked) return;
       event.preventDefault();
       this.startRun();
     }

@@ -35,8 +35,11 @@
               <span class="mode-title">Haunted Run</span>
               <span class="mode-sub">Endless Runner</span>
             </button>
-            <button class="main-mode-btn" data-main-mode="duel" type="button">
-              <span class="mode-title">Nightmare Duel</span>
+            <button class="main-mode-btn main-mode-soon" data-main-mode="duel" type="button">
+              <span class="mode-title-row">
+                <span class="mode-title">Nightmare Duel</span>
+                <span class="mode-soon-badge">Coming Soon</span>
+              </span>
               <span class="mode-sub">1v1 Arena Combat</span>
             </button>
           </div>
@@ -44,6 +47,11 @@
           <div id="run-options-group" class="mode-selector" role="group" aria-label="Runner Difficulty">
             <button class="mode-btn active" data-mode="standard" type="button">Standard</button>
             <button class="mode-btn" data-mode="nightmare" type="button">Nightmare</button>
+          </div>
+
+          <div id="duel-coming-soon" class="duel-soon-panel" role="status" hidden>
+            <p class="duel-soon-title">1v1 Nightmare Duel &mdash; Coming Soon</p>
+            <p class="duel-soon-text">This mode is currently in active development.</p>
           </div>
 
           <div id="duel-boss-group" class="boss-selector" role="group" aria-label="Duel Opponent" hidden>

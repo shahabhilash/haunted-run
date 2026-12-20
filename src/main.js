@@ -11,6 +11,7 @@ const menuSubtitle = document.getElementById('menu-subtitle');
 const controlsHint = document.getElementById('controls-hint');
 const mainModeButtons = Array.from(document.querySelectorAll('.main-mode-btn'));
 const runOptionsGroup = document.getElementById('run-options-group');
+const duelComingSoon = document.getElementById('duel-coming-soon');
 const duelBossGroup = document.getElementById('duel-boss-group');
 const duelBossSelect = document.getElementById('duel-boss-select');
 
@@ -90,15 +91,18 @@ function syncMainModeUI(mode) {
   const isDuel = mode === 'duel';
   if (isDuel) {
     runOptionsGroup.setAttribute('hidden', '');
-    duelBossGroup.removeAttribute('hidden');
-    startBtn.textContent = 'Enter Arena';
-    menuSubtitle.textContent = 'Stand your ground in the cursed temple. Best of three rounds.';
-    controlsHint.textContent =
-      'Move: WASD \u2022 Light: Click / J \u2022 Heavy: Right-Click / K \u2022 Dodge: Space \u2022 Block: Shift \u2022 Special: E';
+    duelBossGroup.setAttribute('hidden', '');
+    if (duelComingSoon) duelComingSoon.removeAttribute('hidden');
+    startBtn.textContent = 'Coming Soon';
+    startBtn.disabled = true;
+    menuSubtitle.textContent = '1v1 Arena Combat is currently in development.';
+    controlsHint.textContent = 'Select Haunted Run above to play now.';
   } else {
     runOptionsGroup.removeAttribute('hidden');
     duelBossGroup.setAttribute('hidden', '');
+    if (duelComingSoon) duelComingSoon.setAttribute('hidden', '');
     startBtn.textContent = 'Start Run';
+    startBtn.disabled = false;
     menuSubtitle.textContent = 'Outrun the dark. Survive the night.';
     controlsHint.textContent =
       'Move: A / D / Swipe \u2022 Jump / Slide: Space / S \u2022 Shoot: E';
@@ -348,7 +352,9 @@ function bootstrap() {
 
   for (const btn of mainModeButtons) {
     btn.addEventListener('click', () => {
-      syncMainModeUI(btn.dataset.mainMode || 'run');
+      const mode = btn.dataset.mainMode || 'run';
+      syncMainModeUI(mode);
+      if (game) game.menuStartBlocked = mode === 'duel';
     });
   }
 
@@ -362,14 +368,11 @@ function bootstrap() {
 
   startBtn.addEventListener('click', () => {
     if (activeMainMode === 'duel') {
-      game.returnToMenu();
-      game.setExternalModeActive(true);
-      duel.startMatch(duelBossSelect.value);
-    } else {
-      duel.stopMatch();
-      game.setExternalModeActive(false);
-      game.startRun();
+      return;
     }
+    duel.stopMatch();
+    game.setExternalModeActive(false);
+    game.startRun();
   });
 
   menuSoundBtn.addEventListener('click', () => {

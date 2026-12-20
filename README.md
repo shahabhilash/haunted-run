@@ -16,7 +16,8 @@ Created and developed by **Abhilash Shah**.
 - **Dynamic Antagonist & Horror Enemies**: Pursued relentlessly by **The Hunter** (adaptive chase-pressure AI) alongside progressive encounters with **The Crawler**, **The Phantom**, **The Screamer**, **The Brute**, and **The Shadow Twins**.
 - **Supernatural Projectile Combat & Balanced Power-Ups**: Collect limited ammunition orbs along open lanes to fire grounded projectiles while running, alongside coins, uncommon **Speed Boost** pickups, and rare timed **Safety Ball (Shield Ward)** pickups (`5.0s` limited duration with cooldown and HUD/3D aura indicators).
 
-### 2. Nightmare Duel (1v1 Horror Combat Arena)
+### 2. Nightmare Duel (1v1 Horror Combat Arena — Coming Soon)
+> **Status**: Currently marked as **Coming Soon** in the main menu while in active development.
 - **Best-of-Three Temple Arena Combat**: Standalone fighting mode set in a torchlit ruined temple arena with round timers, stamina management, stagger, knockback, and slow-motion finishing impacts.
 - **Five Boss Opponents**: Battle **The Temple Guardian**, **The Cursed Monk**, **The Shadow Stalker**, **The Fallen Priest**, and **The Nightmare Beast**, each with distinct proportions, visuals, and telegraphed attack patterns.
 - **Tactical Combat Moveset**: Light attacks, heavy attacks, combo chains, kicks, blocking, directional dodging, and special strikes with desktop and mobile virtual controls.
