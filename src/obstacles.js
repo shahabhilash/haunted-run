@@ -1,6 +1,184 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 
+function createSeededRand(seedInit) {
+  let seed = seedInit;
+  return () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+}
+
+function makeCanvasTexture(size, seed, drawFn, srgb = true) {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  if (!canvas || typeof canvas.getContext !== 'function') return null;
+  const ctx = canvas.getContext('2d');
+  if (
+    !ctx ||
+    typeof ctx.fillRect !== 'function' ||
+    typeof ctx.beginPath !== 'function' ||
+    typeof ctx.lineTo !== 'function'
+  ) {
+    return null;
+  }
+  canvas.width = size;
+  canvas.height = size;
+  drawFn(ctx, size, createSeededRand(seed));
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  if (srgb) tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createWeatheredStoneTexture() {
+  return makeCanvasTexture(256, 701, (ctx, size, rand) => {
+    ctx.fillStyle = '#333844';
+    ctx.fillRect(0, 0, size, size);
+    for (let i = 0; i < 1100; i++) {
+      const v = Math.floor(38 + rand() * 34);
+      ctx.fillStyle = `rgb(${v + 2},${v + 4},${v + 9})`;
+      ctx.fillRect(rand() * size, rand() * size, 2 + rand() * 7, 2 + rand() * 7);
+    }
+    // Lichen, moss & dark water streaks
+    for (let i = 0; i < 22; i++) {
+      ctx.fillStyle = rand() > 0.45 ? 'rgba(34, 58, 36, 0.36)' : 'rgba(14, 16, 20, 0.42)';
+      ctx.beginPath();
+      ctx.arc(rand() * size, rand() * size, 6 + rand() * 14, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Deep weathered cracks
+    ctx.strokeStyle = 'rgba(10, 12, 16, 0.78)';
+    ctx.lineWidth = 1.5;
+    for (let c = 0; c < 14; c++) {
+      let x = rand() * size;
+      let y = rand() * size;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      for (let s = 0; s < 4; s++) {
+        x += (rand() - 0.5) * 32;
+        y += 8 + rand() * 22;
+        ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+  });
+}
+
+function createStoneReliefBumpTexture() {
+  return makeCanvasTexture(
+    256,
+    709,
+    (ctx, size, rand) => {
+      ctx.fillStyle = '#828282';
+      ctx.fillRect(0, 0, size, size);
+      for (let i = 0; i < 1200; i++) {
+        const v = Math.floor(96 + rand() * 74);
+        ctx.fillStyle = `rgb(${v},${v},${v})`;
+        ctx.fillRect(rand() * size, rand() * size, 2 + rand() * 6, 2 + rand() * 6);
+      }
+      ctx.strokeStyle = '#242424';
+      ctx.lineWidth = 2;
+      for (let y = 0; y < size; y += 64) {
+        ctx.strokeRect(2, y + 2, size - 4, 60);
+      }
+    },
+    false
+  );
+}
+
+function createRottedWoodTexture() {
+  return makeCanvasTexture(256, 811, (ctx, size, rand) => {
+    ctx.fillStyle = '#36261d';
+    ctx.fillRect(0, 0, size, size);
+    for (let i = 0; i < 280; i++) {
+      const x = rand() * size;
+      const shade = Math.floor(24 + rand() * 34);
+      ctx.fillStyle = `rgba(${shade + 16},${shade + 6},${shade},0.65)`;
+      ctx.fillRect(x, 0, 1 + rand() * 3, size);
+    }
+    // Wood knots & damp rot stains
+    for (let i = 0; i < 12; i++) {
+      ctx.fillStyle = 'rgba(14, 10, 8, 0.55)';
+      ctx.beginPath();
+      ctx.arc(rand() * size, rand() * size, 4 + rand() * 8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(10, 7, 5, 0.8)';
+    ctx.lineWidth = 2;
+    for (let x = 0; x < size; x += 64) {
+      ctx.strokeRect(x, 0, 64, size);
+    }
+  });
+}
+
+function createRustedIronTexture() {
+  return makeCanvasTexture(256, 919, (ctx, size, rand) => {
+    ctx.fillStyle = '#26282f';
+    ctx.fillRect(0, 0, size, size);
+    for (let i = 0; i < 700; i++) {
+      const rust = rand() > 0.35;
+      ctx.fillStyle = rust
+        ? `rgba(${Math.floor(78 + rand() * 52)},${Math.floor(28 + rand() * 24)},${Math.floor(14 + rand() * 14)},0.48)`
+        : 'rgba(18, 20, 25, 0.55)';
+      ctx.beginPath();
+      ctx.arc(rand() * size, rand() * size, 3 + rand() * 11, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+}
+
+function createCoffinGeometry(length = 1.54, shoulderW = 0.72, depth = 0.36) {
+  const hw = shoulderW * 0.5;
+  const headW = hw * 0.66;
+  const footW = hw * 0.5;
+  const hl = length * 0.5;
+  const shY = length * 0.16;
+
+  const shape = new THREE.Shape();
+  shape.moveTo(-footW, -hl);
+  shape.lineTo(footW, -hl);
+  shape.lineTo(hw, shY);
+  shape.lineTo(headW, hl);
+  shape.lineTo(-headW, hl);
+  shape.lineTo(-hw, shY);
+  shape.closePath();
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth,
+    bevelEnabled: true,
+    bevelThickness: 0.025,
+    bevelSize: 0.02,
+    bevelSegments: 2,
+  });
+  geo.center();
+  return geo;
+}
+
+function createBrokenGravestoneGeometry(width = 0.68, height = 0.72, thickness = 0.18) {
+  const hw = width * 0.5;
+  const shape = new THREE.Shape();
+  shape.moveTo(-hw, 0);
+  shape.lineTo(hw, 0);
+  shape.lineTo(hw, height * 0.72);
+  shape.lineTo(hw * 0.45, height * 0.96);
+  shape.lineTo(hw * 0.05, height * 0.76);
+  shape.lineTo(-hw * 0.38, height);
+  shape.lineTo(-hw, height * 0.84);
+  shape.closePath();
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: thickness,
+    bevelEnabled: true,
+    bevelThickness: 0.022,
+    bevelSize: 0.018,
+    bevelSegments: 2,
+  });
+  geo.translate(0, 0, -thickness * 0.5);
+  return geo;
+}
+
 export const OBSTACLE_TYPES = [
   'fire_wall',
   'falling_pillar',
@@ -86,24 +264,24 @@ export const ROUTE_CONFIGS = {
 };
 
 const EVENT_LABELS = {
-  fire_wall: 'Fire Barrier — Switch Lanes!',
-  falling_pillar: 'Broken Temple Pillar — Dodge!',
-  shadow_barrier: 'Spiked Crossbeam — Slide!',
-  spiked_barricade: 'Spiked Timber Barricade — Switch Lanes!',
-  broken_bridge: 'Missing Bridge Section — Jump!',
-  falling_tree: 'Fallen Tree — Dodge!',
-  cursed_statue: 'Cursed Stone Statue — Dodge!',
-  collapsing_tunnel: 'Collapsing Tunnel — Follow Safe Light!',
-  iron_spikes: 'Erupting Iron Spikes — Jump!',
-  rolling_stone: 'Rolling Stone — Switch Lanes!',
-  hanging_chains: 'Hanging Chains — Slide!',
-  ancient_gate: 'Ancient Stone Gate — Take Open Arch!',
-  narrow_passage: 'Narrow Passage — Follow Lit Lane!',
-  underground_crystal: 'Crystal Spires — Dodge!',
-  cracked_road: 'Cracked Stone Road — Jump or Dodge!',
-  collapsing_platform: 'Collapsing Platforms — Stay on Lit Slab!',
-  broken_stairs: 'Broken Stairs — Jump or Switch Lanes!',
-  falling_wood_bridge: 'Falling Wooden Bridge — Jump!',
+  fire_wall: 'Hellfire Brazier — Switch Lanes!',
+  falling_pillar: 'Shattered Crypt Pillar — Dodge!',
+  shadow_barrier: 'Rusty Spiked Gate Beam — Slide!',
+  spiked_barricade: 'Destroyed Barbed Fence — Switch Lanes!',
+  broken_bridge: 'Broken Stone Bridge — Jump!',
+  falling_tree: 'Fallen Dead Tree — Dodge!',
+  cursed_statue: 'Fractured Crypt Monument — Dodge!',
+  collapsing_tunnel: 'Falling Tomb Lintel — Follow Safe Light!',
+  iron_spikes: 'Rusted Floor Spikes — Jump!',
+  rolling_stone: 'Cursed Stone Boulder — Switch Lanes!',
+  hanging_chains: 'Swinging Plague Censers — Slide!',
+  ancient_gate: 'Rusty Cemetery Gate — Take Open Arch!',
+  narrow_passage: 'Crypt Masonry Wall — Follow Lit Lane!',
+  underground_crystal: 'Cursed Cavern Spires — Dodge!',
+  cracked_road: 'Broken Gravestones — Jump or Dodge!',
+  collapsing_platform: 'Collapsing Crypt Slabs — Stay on Lit Slab!',
+  broken_stairs: 'Abandoned Coffins — Jump or Switch Lanes!',
+  falling_wood_bridge: 'Rotting Rope Bridge — Jump!',
   branching_route: 'Split Path Ahead — Choose Left, Center, or Right Route!',
 };
 
@@ -164,6 +342,11 @@ export class ObstacleManager {
   }
 
   _initSharedAssets() {
+    const stoneTex = this._track(createWeatheredStoneTexture());
+    const stoneBump = this._track(createStoneReliefBumpTexture());
+    const woodTex = this._track(createRottedWoodTexture());
+    const rustTex = this._track(createRustedIronTexture());
+
     this.shared = {
       // Warning & Path Indicators
       dangerGlowMat: this._track(
@@ -210,30 +393,78 @@ export class ObstacleManager {
       safeStripGeo: this._track(new THREE.PlaneGeometry(1.2, 4.8)),
       chevronGeo: this._track(new THREE.ConeGeometry(0.3, 0.52, 3)),
 
-      // Stone, Wood, Iron, Crystal Materials
+      // Realistic Horror Surface Materials
       stoneMat: this._track(
-        new THREE.MeshStandardMaterial({ color: 0x353b4a, roughness: 0.9 })
+        new THREE.MeshStandardMaterial({
+          color: 0x464c5a,
+          map: stoneTex,
+          bumpMap: stoneBump,
+          bumpScale: 0.04,
+          roughness: 0.92,
+        })
       ),
       crackedStoneMat: this._track(
         new THREE.MeshStandardMaterial({
-          color: 0x3d2830,
-          emissive: 0x420a14,
-          emissiveIntensity: 0.45,
-          roughness: 0.85,
+          color: 0x4b383d,
+          map: stoneTex,
+          bumpMap: stoneBump,
+          bumpScale: 0.05,
+          emissive: 0x320911,
+          emissiveIntensity: 0.35,
+          roughness: 0.88,
         })
       ),
       woodMat: this._track(
-        new THREE.MeshStandardMaterial({ color: 0x463022, roughness: 0.92 })
+        new THREE.MeshStandardMaterial({
+          color: 0x4e3729,
+          map: woodTex,
+          bumpMap: woodTex,
+          bumpScale: 0.03,
+          roughness: 0.94,
+        })
       ),
       ironMat: this._track(
         new THREE.MeshStandardMaterial({
-          color: 0x222630,
-          roughness: 0.45,
-          metalness: 0.75,
+          color: 0x2b2f38,
+          map: rustTex,
+          bumpMap: stoneBump,
+          bumpScale: 0.02,
+          roughness: 0.54,
+          metalness: 0.72,
+        })
+      ),
+      rustedIronMat: this._track(
+        new THREE.MeshStandardMaterial({
+          color: 0x522e26,
+          map: rustTex,
+          bumpMap: stoneBump,
+          bumpScale: 0.035,
+          emissive: 0x160504,
+          emissiveIntensity: 0.25,
+          roughness: 0.72,
+          metalness: 0.58,
         })
       ),
       barkMat: this._track(
-        new THREE.MeshStandardMaterial({ color: CONFIG.COLORS.BARK, roughness: 0.95 })
+        new THREE.MeshStandardMaterial({
+          color: 0x32241c,
+          map: woodTex,
+          bumpMap: woodTex,
+          bumpScale: 0.05,
+          roughness: 0.96,
+        })
+      ),
+      mossMat: this._track(
+        new THREE.MeshStandardMaterial({
+          color: 0x233322,
+          roughness: 0.95,
+        })
+      ),
+      boneMat: this._track(
+        new THREE.MeshStandardMaterial({
+          color: 0x9c927d,
+          roughness: 0.78,
+        })
       ),
       crystalMat: this._track(
         new THREE.MeshStandardMaterial({
@@ -253,56 +484,59 @@ export class ObstacleManager {
           roughness: 0.25,
         })
       ),
-      // Solid Horror Trap Materials & Geometries
       fireCoreMat: this._track(
         new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.9 })
       ),
       chasmMat: this._track(
         new THREE.MeshBasicMaterial({ color: 0x030408, side: THREE.DoubleSide })
       ),
-      rustedIronMat: this._track(
-        new THREE.MeshStandardMaterial({
-          color: 0x3b2220,
-          emissive: 0x1a0605,
-          emissiveIntensity: 0.35,
-          roughness: 0.62,
-          metalness: 0.68,
-        })
-      ),
 
-      // Geometries matching visual bounds accurately
-      fireBaseGeo: this._track(new THREE.BoxGeometry(1.7, 0.24, 0.75)),
-      flameConeGeo: this._track(new THREE.ConeGeometry(0.4, 2.35, 5)),
-      pillarColGeo: this._track(new THREE.CylinderGeometry(0.38, 0.44, 2.0, 8)),
+      // Detailed Horror Procedural Geometries
+      fireBaseGeo: this._track(new THREE.CylinderGeometry(0.74, 0.52, 0.34, 8)),
+      flameConeGeo: this._track(new THREE.ConeGeometry(0.38, 2.25, 5)),
+      pillarColGeo: this._track(new THREE.CylinderGeometry(0.36, 0.42, 2.0, 10)),
+      pillarCapGeo: this._track(new THREE.BoxGeometry(0.95, 0.24, 0.95)),
       shadowPostGeo: this._track(new THREE.CylinderGeometry(0.14, 0.18, 2.8, 6)),
-      shadowBeamGeo: this._track(new THREE.BoxGeometry(2.15, 1.25, 0.52)),
-      barricadeLogGeo: this._track(new THREE.CylinderGeometry(0.18, 0.2, 1.85, 7)),
-      barricadeStakeGeo: this._track(new THREE.ConeGeometry(0.12, 1.55, 6)),
-      statuePlinthGeo: this._track(new THREE.BoxGeometry(1.45, 0.65, 1.05)),
-      statueTorsoGeo: this._track(new THREE.CylinderGeometry(0.42, 0.56, 1.65, 7)),
-      statueHeadGeo: this._track(new THREE.DodecahedronGeometry(0.38, 0)),
+      shadowBeamGeo: this._track(new THREE.BoxGeometry(2.05, 0.95, 0.42)),
+      gateBarGeo: this._track(new THREE.CylinderGeometry(0.036, 0.038, 2.58, 6)),
+      gateRailGeo: this._track(new THREE.BoxGeometry(1.78, 0.1, 0.14)),
+      gateBraceGeo: this._track(new THREE.BoxGeometry(0.08, 2.1, 0.08)),
+      gatePicketGeo: this._track(new THREE.ConeGeometry(0.06, 0.34, 4)),
+      fencePostGeo: this._track(new THREE.BoxGeometry(0.16, 1.45, 0.16)),
+      fenceRailGeo: this._track(new THREE.BoxGeometry(1.68, 0.14, 0.08)),
+      fenceSplitRailGeo: this._track(new THREE.BoxGeometry(0.84, 0.13, 0.08)),
+      wireCoilGeo: this._track(new THREE.TorusGeometry(0.16, 0.018, 5, 10)),
+      barricadeStakeGeo: this._track(new THREE.ConeGeometry(0.09, 1.28, 5)),
+      tallHeadstoneGeo: this._track(createBrokenGravestoneGeometry(0.96, 2.05, 0.34)),
+      brokenHeadstoneGeo: this._track(createBrokenGravestoneGeometry(0.68, 0.72, 0.18)),
+      crossVertGeo: this._track(new THREE.BoxGeometry(0.16, 0.72, 0.14)),
+      crossArmGeo: this._track(new THREE.BoxGeometry(0.46, 0.14, 0.14)),
+      statuePlinthGeo: this._track(new THREE.BoxGeometry(1.42, 0.56, 0.98)),
+      rubbleGeo: this._track(new THREE.DodecahedronGeometry(0.15, 0)),
+      coffinBaseGeo: this._track(createCoffinGeometry(1.48, 0.68, 0.34)),
+      coffinLidGeo: this._track(createCoffinGeometry(1.5, 0.7, 0.08)),
+      skullGeo: this._track(new THREE.SphereGeometry(0.12, 8, 8)),
+      boneGeo: this._track(new THREE.CylinderGeometry(0.028, 0.032, 0.38, 6)),
       spikePlateGeo: this._track(new THREE.BoxGeometry(1.7, 0.14, 0.85)),
       floorSpikeGeo: this._track(new THREE.ConeGeometry(0.12, 0.92, 5)),
       chasmGeo: this._track(new THREE.PlaneGeometry(7.9, 1.75)),
       ledgeGeo: this._track(new THREE.BoxGeometry(7.9, 0.16, 0.32)),
-      treeTrunkGeo: this._track(new THREE.CylinderGeometry(0.24, 0.4, 4.3, 7)),
-      treeBranchGeo: this._track(new THREE.CylinderGeometry(0.08, 0.15, 1.5, 5)),
+      treeTrunkGeo: this._track(new THREE.CylinderGeometry(0.19, 0.42, 4.3, 8)),
+      treeBranchGeo: this._track(new THREE.CylinderGeometry(0.06, 0.14, 1.35, 6)),
+      treeTwigGeo: this._track(new THREE.CylinderGeometry(0.02, 0.06, 0.75, 5)),
+      mossStripGeo: this._track(new THREE.BoxGeometry(0.08, 0.55, 0.04)),
       tunnelArchTopGeo: this._track(new THREE.BoxGeometry(9.2, 0.85, 1.35)),
       tunnelWallGeo: this._track(new THREE.BoxGeometry(0.9, 5.4, 1.35)),
       tunnelSlabGeo: this._track(new THREE.BoxGeometry(1.85, 2.7, 1.15)),
-
-      // New Precision Obstacles & Broken Path Geometries
       boulderGeo: this._track(new THREE.DodecahedronGeometry(0.8, 1)),
       chainBeamGeo: this._track(new THREE.BoxGeometry(8.2, 0.36, 0.36)),
       chainLinkGeo: this._track(new THREE.CylinderGeometry(0.05, 0.05, 1.35, 6)),
+      chainRingGeo: this._track(new THREE.TorusGeometry(0.08, 0.02, 5, 8)),
       censerGeo: this._track(new THREE.OctahedronGeometry(0.32, 0)),
-      gatePillarGeo: this._track(new THREE.BoxGeometry(0.45, 4.8, 0.9)),
-      gateDoorGeo: this._track(new THREE.BoxGeometry(1.85, 2.8, 0.6)),
+      gatePillarGeo: this._track(new THREE.BoxGeometry(0.45, 4.6, 0.84)),
       passageWallGeo: this._track(new THREE.BoxGeometry(1.9, 3.6, 3.4)),
       crystalSpireGeo: this._track(new THREE.ConeGeometry(0.42, 1.85, 5)),
-      crackedSlabGeo: this._track(new THREE.BoxGeometry(1.8, 0.32, 1.5)),
       platformGeo: this._track(new THREE.BoxGeometry(1.95, 0.3, 2.4)),
-      stairGeo: this._track(new THREE.BoxGeometry(1.8, 0.42, 0.65)),
       woodPlankGeo: this._track(new THREE.BoxGeometry(1.85, 0.14, 0.45)),
       routePillarGeo: this._track(new THREE.CylinderGeometry(0.14, 0.18, 4.0, 6)),
       routeArchGeo: this._track(new THREE.BoxGeometry(2.1, 0.32, 0.4)),
@@ -500,15 +734,22 @@ export class ObstacleManager {
       for (let s = 0; s < 2; s++) {
         const slot = new THREE.Group();
         this._addWarningPad(slot, 0, 0, 1);
-        const base = new THREE.Mesh(this.shared.fireBaseGeo, this.shared.fireMat);
-        base.position.set(0, 0.12, 0);
-        slot.add(base);
+        const brazier = new THREE.Mesh(this.shared.fireBaseGeo, this.shared.rustedIronMat);
+        brazier.position.set(0, 0.2, 0);
+        brazier.castShadow = true;
+        slot.add(brazier);
+        for (let leg = -1; leg <= 1; leg += 2) {
+          const post = new THREE.Mesh(this.shared.gatePicketGeo, this.shared.ironMat);
+          post.rotation.x = Math.PI;
+          post.position.set(leg * 0.48, 0.12, 0);
+          slot.add(post);
+        }
         for (let f = -1; f <= 1; f++) {
           const flame = new THREE.Mesh(
             this.shared.flameConeGeo,
             f === 0 ? this.shared.fireCoreMat : this.shared.fireMat
           );
-          flame.position.set(f * 0.5, 1.25, 0);
+          flame.position.set(f * 0.42, 1.32, 0);
           slot.add(flame);
           animParts.push({ kind: 'flame', mesh: flame, phase: s + f });
         }
@@ -525,6 +766,9 @@ export class ObstacleManager {
       col.position.set(0, 1.0, 0);
       col.castShadow = true;
       pivot.add(col);
+      const cap = new THREE.Mesh(this.shared.pillarCapGeo, this.shared.crackedStoneMat);
+      cap.position.set(0, 1.9, 0);
+      pivot.add(cap);
       slot.add(pivot);
       group.add(slot);
       slots.push(slot);
@@ -541,7 +785,11 @@ export class ObstacleManager {
         const bar = new THREE.Mesh(this.shared.shadowBeamGeo, this.shared.woodMat);
         bar.castShadow = true;
         beamGroup.add(bar);
-        for (let sp = -0.65; sp <= 0.65; sp += 0.43) {
+        // Rusted iron strap rails across the timber gate beam
+        const rail = new THREE.Mesh(this.shared.gateRailGeo, this.shared.rustedIronMat);
+        rail.position.set(0, -0.36, 0);
+        beamGroup.add(rail);
+        for (let sp = -0.65; sp <= 0.65; sp += 0.32) {
           const spike = new THREE.Mesh(this.shared.floorSpikeGeo, this.shared.rustedIronMat);
           spike.rotation.x = Math.PI;
           spike.scale.y = 0.55;
@@ -566,27 +814,66 @@ export class ObstacleManager {
         group.add(post);
       }
     } else if (type === 'spiked_barricade') {
+      // Destroyed graveyard / village timber fence with snapped posts, crooked rails & rusted barbed coils
       severity = 0.42;
       for (let s = 0; s < 2; s++) {
         const slot = new THREE.Group();
         this._addWarningPad(slot, 0, 0, 1);
-        for (let row = 0; row < 2; row++) {
-          const log = new THREE.Mesh(this.shared.barricadeLogGeo, this.shared.woodMat);
-          log.rotation.z = Math.PI / 2;
-          log.position.set(0, 0.38 + row * 0.62, 0);
-          log.castShadow = true;
-          slot.add(log);
+
+        const postOffsets = [
+          { x: -0.68, h: 1.0, rz: 0.06 },
+          { x: 0.02, h: 0.85, rz: -0.14 },
+          { x: 0.68, h: 0.95, rz: -0.05 },
+        ];
+        for (const p of postOffsets) {
+          const post = new THREE.Mesh(this.shared.fencePostGeo, this.shared.woodMat);
+          post.scale.y = p.h;
+          post.position.set(p.x, 0.72 * p.h, 0);
+          post.rotation.z = p.rz;
+          post.castShadow = true;
+          slot.add(post);
+
+          const splinterTip = new THREE.Mesh(this.shared.barricadeStakeGeo, this.shared.woodMat);
+          splinterTip.scale.set(0.75, 0.35, 0.75);
+          splinterTip.position.set(p.x, 1.42 * p.h, 0);
+          splinterTip.rotation.z = p.rz * 1.4;
+          slot.add(splinterTip);
         }
-        for (let st = -0.65; st <= 0.65; st += 0.32) {
-          const stake = new THREE.Mesh(
-            this.shared.barricadeStakeGeo,
-            Math.abs(st) < 0.2 ? this.shared.rustedIronMat : this.shared.woodMat
-          );
-          stake.position.set(st, 1.25, 0.08);
-          stake.rotation.x = 0.22;
+
+        // Crooked & splintered horizontal fence rails
+        const lowerRail = new THREE.Mesh(this.shared.fenceRailGeo, this.shared.woodMat);
+        lowerRail.position.set(0, 0.46, 0.09);
+        lowerRail.rotation.z = 0.12;
+        lowerRail.castShadow = true;
+        slot.add(lowerRail);
+
+        const leftSplit = new THREE.Mesh(this.shared.fenceSplitRailGeo, this.shared.woodMat);
+        leftSplit.position.set(-0.4, 0.96, -0.08);
+        leftSplit.rotation.z = -0.28;
+        leftSplit.castShadow = true;
+        slot.add(leftSplit);
+
+        const rightSplit = new THREE.Mesh(this.shared.fenceSplitRailGeo, this.shared.woodMat);
+        rightSplit.position.set(0.42, 1.06, -0.07);
+        rightSplit.rotation.z = 0.24;
+        rightSplit.castShadow = true;
+        slot.add(rightSplit);
+
+        // Rusted iron fence pickets & barbed wire coils
+        for (let st = -0.58; st <= 0.58; st += 0.29) {
+          const stake = new THREE.Mesh(this.shared.barricadeStakeGeo, this.shared.rustedIronMat);
+          stake.position.set(st, 1.38, 0.04);
+          stake.rotation.x = (st % 0.58 === 0 ? 0.16 : -0.14);
           stake.castShadow = true;
           slot.add(stake);
         }
+        for (let w = -0.45; w <= 0.45; w += 0.45) {
+          const coil = new THREE.Mesh(this.shared.wireCoilGeo, this.shared.rustedIronMat);
+          coil.position.set(w, 0.82, 0.12);
+          coil.rotation.y = 0.4;
+          slot.add(coil);
+        }
+
         group.add(slot);
         slots.push(slot);
         boxes.push({ x: 0, halfW: 0.85, minY: 0, maxY: 2.02, halfD: 0.34 });
@@ -611,6 +898,7 @@ export class ObstacleManager {
       }
       boxes.push({ x: 0, halfW: 3.85, minY: -0.2, maxY: 0.22, halfD: 0.74 });
     } else if (type === 'falling_tree') {
+      // Dead twisted tree with gnarled roots, crooked limbs & hanging moss
       severity = 0.36;
       for (let s = 0; s < 2; s++) {
         const pad = this._addWarningPad(group, 0, 0, 1);
@@ -622,21 +910,53 @@ export class ObstacleManager {
       trunk.position.y = 2.15;
       trunk.castShadow = true;
       pivot.add(trunk);
-      const br = new THREE.Mesh(this.shared.treeBranchGeo, this.shared.barkMat);
-      br.position.set(-0.5, 3.0, 0);
-      br.rotation.z = 0.65;
-      pivot.add(br);
+
+      // Gnarled root flare around tree base
+      for (let r = 0; r < 3; r++) {
+        const root = new THREE.Mesh(this.shared.treeBranchGeo, this.shared.barkMat);
+        root.scale.set(1.1, 0.55, 1.1);
+        root.position.set(0, 0.22, (r - 1) * 0.22);
+        root.rotation.z = (r % 2 === 0 ? 1 : -1) * 0.55;
+        pivot.add(root);
+      }
+
+      const limbGroup = new THREE.Group();
+      const limbSpecs = [
+        { x: -0.45, y: 2.2, z: 0.1, rz: 0.72, s: 0.95 },
+        { x: 0.42, y: 2.9, z: -0.08, rz: -0.78, s: 0.85 },
+        { x: -0.35, y: 3.55, z: 0.05, rz: 0.62, s: 0.7 },
+      ];
+      for (const ls of limbSpecs) {
+        const b = new THREE.Mesh(this.shared.treeBranchGeo, this.shared.barkMat);
+        b.position.set(ls.x, ls.y, ls.z);
+        b.rotation.z = ls.rz;
+        b.scale.setScalar(ls.s);
+        b.castShadow = true;
+        limbGroup.add(b);
+
+        const twig = new THREE.Mesh(this.shared.treeTwigGeo, this.shared.barkMat);
+        twig.position.set(ls.x * 1.4, ls.y + 0.35, ls.z);
+        twig.rotation.z = ls.rz * 1.35;
+        limbGroup.add(twig);
+
+        const moss = new THREE.Mesh(this.shared.mossStripGeo, this.shared.mossMat);
+        moss.position.set(ls.x * 1.2, ls.y - 0.18, ls.z);
+        limbGroup.add(moss);
+      }
+      pivot.add(limbGroup);
+
       group.add(pivot);
       animParts.push({
         kind: 'fall_tree',
         pivot,
         trunk,
-        branch: br,
+        limbGroup,
         side: -1,
         targetAngle: -(Math.PI / 2 - 0.14),
         progress: 0,
       });
     } else if (type === 'cursed_statue') {
+      // Towering fractured gothic graveyard monument with stone plinth & iron perimeter rail
       severity = 0.44;
       safeIndicator = new THREE.Group();
       this._addSafeIndicator(safeIndicator, 0);
@@ -644,18 +964,28 @@ export class ObstacleManager {
       for (let s = 0; s < 2; s++) {
         const slot = new THREE.Group();
         this._addWarningPad(slot, 0, 0, 1.0);
+
         const plinth = new THREE.Mesh(this.shared.statuePlinthGeo, this.shared.crackedStoneMat);
-        plinth.position.set(0, 0.32, 0);
+        plinth.position.set(0, 0.28, 0);
         plinth.castShadow = true;
         slot.add(plinth);
-        const torso = new THREE.Mesh(this.shared.statueTorsoGeo, this.shared.stoneMat);
-        torso.position.set(0, 1.45, 0);
-        torso.castShadow = true;
-        slot.add(torso);
-        const head = new THREE.Mesh(this.shared.statueHeadGeo, this.shared.crackedStoneMat);
-        head.position.set(0, 2.48, 0);
-        head.castShadow = true;
-        slot.add(head);
+
+        const headstone = new THREE.Mesh(this.shared.tallHeadstoneGeo, this.shared.stoneMat);
+        headstone.position.set(0, 0.56, 0);
+        headstone.castShadow = true;
+        slot.add(headstone);
+
+        const skullCrest = new THREE.Mesh(this.shared.skullGeo, this.shared.boneMat);
+        skullCrest.position.set(0, 1.72, 0.18);
+        slot.add(skullCrest);
+
+        for (const fSide of [-1, 1]) {
+          const post = new THREE.Mesh(this.shared.gateBarGeo, this.shared.rustedIronMat);
+          post.scale.y = 0.34;
+          post.position.set(fSide * 0.66, 0.45, 0.42);
+          slot.add(post);
+        }
+
         group.add(slot);
         slots.push(slot);
         boxes.push({ x: 0, halfW: 0.76, minY: 0, maxY: 2.82, halfD: 0.52 });
@@ -730,7 +1060,7 @@ export class ObstacleManager {
     } else if (type === 'hanging_chains') {
       posture = 'slide';
       severity = 0.36;
-      const beam = new THREE.Mesh(this.shared.chainBeamGeo, this.shared.ironMat);
+      const beam = new THREE.Mesh(this.shared.chainBeamGeo, this.shared.rustedIronMat);
       beam.position.set(0, 3.3, 0);
       group.add(beam);
 
@@ -739,10 +1069,16 @@ export class ObstacleManager {
         this._addWarningPad(slot, 0, 0, 0.85);
         const pivot = new THREE.Group();
         pivot.position.set(0, 3.25, 0);
-        const chain = new THREE.Mesh(this.shared.chainLinkGeo, this.shared.ironMat);
+        const chain = new THREE.Mesh(this.shared.chainLinkGeo, this.shared.rustedIronMat);
         chain.position.y = -0.68;
         pivot.add(chain);
-        const censer = new THREE.Mesh(this.shared.censerGeo, this.shared.crackedStoneMat);
+        for (let r = 0; r < 3; r++) {
+          const ring = new THREE.Mesh(this.shared.chainRingGeo, this.shared.ironMat);
+          ring.position.y = -0.35 - r * 0.35;
+          ring.rotation.y = r * (Math.PI / 2);
+          pivot.add(ring);
+        }
+        const censer = new THREE.Mesh(this.shared.censerGeo, this.shared.rustedIronMat);
         censer.position.y = -1.65;
         censer.scale.set(1.6, 1.6, 1.6);
         pivot.add(censer);
@@ -759,6 +1095,7 @@ export class ObstacleManager {
         boxes.push({ x: 0, halfW: 0.7, minY: 1.08, maxY: 3.35, halfD: 0.44 });
       }
     } else if (type === 'ancient_gate') {
+      // Heavy rusty wrought-iron cemetery portcullis gate between stone piers
       severity = 0.44;
       safeIndicator = new THREE.Group();
       this._addSafeIndicator(safeIndicator, 0);
@@ -773,16 +1110,43 @@ export class ObstacleManager {
         this._addWarningPad(slot, 0, 0, 1.0);
         for (const pSide of [-1, 1]) {
           const gp = new THREE.Mesh(this.shared.gatePillarGeo, this.shared.stoneMat);
-          gp.position.set(pSide * 0.92, 2.4, 0);
+          gp.position.set(pSide * 0.92, 2.3, 0);
           slot.add(gp);
+          const finial = new THREE.Mesh(this.shared.gatePicketGeo, this.shared.rustedIronMat);
+          finial.position.set(pSide * 0.92, 4.75, 0);
+          slot.add(finial);
         }
-        const door = new THREE.Mesh(this.shared.gateDoorGeo, this.shared.crackedStoneMat);
-        door.position.set(0, 4.0, 0);
-        door.castShadow = true;
-        slot.add(door);
+
+        const gateLeaf = new THREE.Group();
+        gateLeaf.position.set(0, 4.0, 0);
+        for (let b = -0.68; b <= 0.68; b += 0.27) {
+          const bar = new THREE.Mesh(this.shared.gateBarGeo, this.shared.rustedIronMat);
+          bar.position.set(b, 0, 0);
+          bar.castShadow = true;
+          gateLeaf.add(bar);
+
+          const picket = new THREE.Mesh(this.shared.gatePicketGeo, this.shared.ironMat);
+          picket.rotation.x = Math.PI;
+          picket.position.set(b, -1.2, 0);
+          gateLeaf.add(picket);
+        }
+        for (const ry of [-0.95, 0, 0.95]) {
+          const rail = new THREE.Mesh(this.shared.gateRailGeo, this.shared.rustedIronMat);
+          rail.position.set(0, ry, 0);
+          gateLeaf.add(rail);
+        }
+        const brace = new THREE.Mesh(this.shared.gateBraceGeo, this.shared.ironMat);
+        brace.rotation.z = 0.62;
+        gateLeaf.add(brace);
+        const lockChain = new THREE.Mesh(this.shared.chainRingGeo, this.shared.rustedIronMat);
+        lockChain.scale.set(1.6, 1.6, 1.6);
+        lockChain.position.set(0, -0.35, 0.08);
+        gateLeaf.add(lockChain);
+
+        slot.add(gateLeaf);
         group.add(slot);
         slots.push(slot);
-        animParts.push({ kind: 'slam_slab', mesh: door, progress: 0 });
+        animParts.push({ kind: 'slam_slab', mesh: gateLeaf, progress: 0 });
         boxes.push({ x: 0, halfW: 0.94, minY: 0, maxY: 2.78, halfD: 0.45 });
       }
     } else if (type === 'narrow_passage') {
@@ -818,20 +1182,39 @@ export class ObstacleManager {
         boxes.push({ x: 0, halfW: 0.8, minY: 0, maxY: 1.75, halfD: 0.42 });
       }
     } else if (type === 'cracked_road') {
+      // Shattered broken gravestones & tilted cross tombstone rising from cracked burial stones
       severity = 0.34;
       for (let s = 0; s < 2; s++) {
         const slot = new THREE.Group();
         this._addWarningPad(slot, 0, 0, 1.1);
-        const slab1 = new THREE.Mesh(this.shared.crackedSlabGeo, this.shared.crackedStoneMat);
-        slab1.position.set(0, 0.26, 0.45);
-        slab1.rotation.x = -0.35;
-        const slab2 = new THREE.Mesh(this.shared.crackedSlabGeo, this.shared.crackedStoneMat);
-        slab2.position.set(0, 0.26, -0.45);
-        slab2.rotation.x = 0.35;
-        slot.add(slab1, slab2);
+
+        const slabLeft = new THREE.Mesh(this.shared.brokenHeadstoneGeo, this.shared.stoneMat);
+        slabLeft.position.set(-0.36, 0.04, 0.25);
+        slabLeft.rotation.set(0.12, 0.14, 0.16);
+        slabLeft.castShadow = true;
+        slot.add(slabLeft);
+
+        const crossGroup = new THREE.Group();
+        crossGroup.position.set(0.38, 0.04, -0.24);
+        crossGroup.rotation.set(-0.08, -0.18, -0.14);
+        const cVert = new THREE.Mesh(this.shared.crossVertGeo, this.shared.crackedStoneMat);
+        cVert.position.y = 0.36;
+        cVert.castShadow = true;
+        const cArm = new THREE.Mesh(this.shared.crossArmGeo, this.shared.crackedStoneMat);
+        cArm.position.y = 0.5;
+        crossGroup.add(cVert, cArm);
+        slot.add(crossGroup);
+
+        for (let r = -1; r <= 1; r++) {
+          const rock = new THREE.Mesh(this.shared.rubbleGeo, this.shared.stoneMat);
+          rock.position.set(r * 0.44, 0.12, -r * 0.32);
+          rock.rotation.set(r, r * 0.6, 0);
+          slot.add(rock);
+        }
+
         group.add(slot);
         slots.push(slot);
-        boxes.push({ x: 0, halfW: 0.86, minY: 0, maxY: 0.68, halfD: 0.92 });
+        boxes.push({ x: 0, halfW: 0.8, minY: 0, maxY: 0.76, halfD: 0.55 });
       }
     } else if (type === 'collapsing_platform') {
       severity = 0.4;
@@ -856,15 +1239,39 @@ export class ObstacleManager {
         boxes.push({ x: 0, halfW: 0.92, minY: -0.2, maxY: 0.24, halfD: 0.88 });
       }
     } else if (type === 'broken_stairs') {
+      // Abandoned rotted open coffin with skewed lid, iron handles & skeletal remains
       severity = 0.36;
       for (let s = 0; s < 2; s++) {
         const slot = new THREE.Group();
         this._addWarningPad(slot, 0, 0, 1.2);
-        for (let st = 0; st < 2; st++) {
-          const step = new THREE.Mesh(this.shared.stairGeo, this.shared.stoneMat);
-          step.position.set(0, 0.21 + st * 0.35, 0.55 - st * 1.1);
-          slot.add(step);
+
+        const coffinBody = new THREE.Mesh(this.shared.coffinBaseGeo, this.shared.woodMat);
+        coffinBody.rotation.set(Math.PI / 2, 0, 0.08);
+        coffinBody.position.set(-0.04, 0.24, 0);
+        coffinBody.castShadow = true;
+        slot.add(coffinBody);
+
+        const lid = new THREE.Mesh(this.shared.coffinLidGeo, this.shared.barkMat);
+        lid.rotation.set(Math.PI / 2 + 0.14, -0.22, -0.18);
+        lid.position.set(0.24, 0.48, 0.06);
+        lid.castShadow = true;
+        slot.add(lid);
+
+        const skull = new THREE.Mesh(this.shared.skullGeo, this.shared.boneMat);
+        skull.position.set(-0.06, 0.46, -0.28);
+        slot.add(skull);
+        const armBone = new THREE.Mesh(this.shared.boneGeo, this.shared.boneMat);
+        armBone.rotation.set(Math.PI / 2, 0, 0.45);
+        armBone.position.set(-0.18, 0.45, 0.18);
+        slot.add(armBone);
+
+        for (const hSide of [-1, 1]) {
+          const handle = new THREE.Mesh(this.shared.chainRingGeo, this.shared.rustedIronMat);
+          handle.rotation.y = Math.PI / 2;
+          handle.position.set(hSide * 0.35 - 0.04, 0.24, 0);
+          slot.add(handle);
         }
+
         group.add(slot);
         slots.push(slot);
         boxes.push({ x: 0, halfW: 0.88, minY: 0, maxY: 0.78, halfD: 0.86 });
@@ -1018,17 +1425,10 @@ export class ObstacleManager {
       treeAnim.side = side;
       treeAnim.targetAngle = side * (Math.PI / 2 - 0.14);
       treeAnim.pivot.position.set(side * 4.2, 0.32, 0);
-      if (blockedCount === 2) {
-        treeAnim.trunk.scale.y = 1;
-        treeAnim.trunk.position.y = 2.15;
-        treeAnim.branch.position.set(-side * 0.5, 3.0, 0);
-      } else {
-        // Trim visual trunk so 1-lane trees do not extend into the safe center lane
-        treeAnim.trunk.scale.y = 0.62;
-        treeAnim.trunk.position.y = 1.33;
-        treeAnim.branch.position.set(-side * 0.45, 1.75, 0);
-      }
-      treeAnim.branch.rotation.z = side * 0.65;
+      const scaleY = blockedCount === 2 ? 1 : 0.62;
+      treeAnim.trunk.scale.y = scaleY;
+      treeAnim.trunk.position.y = 2.15 * scaleY;
+      treeAnim.limbGroup.scale.set(side < 0 ? 1 : -1, scaleY, 1);
     } else if (
       type === 'collapsing_tunnel' ||
       type === 'cursed_statue' ||
