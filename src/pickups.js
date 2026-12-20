@@ -37,7 +37,9 @@ export class PickupManager {
     this.distanceSincePowerUp = 0;
     this.nextPowerUpDist = 75;
     this.distanceSinceShield = 0;
-    this.nextShieldDist = 280 + Math.random() * 140;
+    this.nextShieldDist =
+      CONFIG.PROGRESSION.SHIELD_MIN_DISTANCE + Math.random() * 140;
+    this.shieldCooldownTimer = CONFIG.PROGRESSION.SHIELD_COOLDOWN_SEC * 0.75;
 
     this._tempBox = new THREE.Box3();
     this._tempMin = new THREE.Vector3();
@@ -269,9 +271,22 @@ export class PickupManager {
       }
     }
 
-    // Rare Safety Ball (Shield) collectible: high distance interval and suppressed while already active
+    // Rare Safety Ball (Shield) collectible: strict time cooldown, minimum distance & active ward gate
     this.distanceSinceShield += speed * dt;
-    if (this.distanceSinceShield >= this.nextShieldDist) {
+    if (hasActiveShield) {
+      this.shieldCooldownTimer = Math.max(this.shieldCooldownTimer, 8.0);
+    } else if (this.shieldCooldownTimer > 0) {
+      this.shieldCooldownTimer = Math.max(0, this.shieldCooldownTimer - dt);
+    }
+
+    const minShieldDist = Math.max(
+      CONFIG.PROGRESSION.SHIELD_MIN_DISTANCE,
+      this.nextShieldDist
+    );
+    if (
+      this.shieldCooldownTimer <= 0 &&
+      this.distanceSinceShield >= minShieldDist
+    ) {
       const shieldAlreadyOut =
         hasActiveShield || this.activeItems.some((item) => item.kind === 'shield');
       const shieldZ = spawnZ - 4.5;
@@ -285,9 +300,12 @@ export class PickupManager {
           safeLanes[Math.floor(Math.random() * safeLanes.length)];
         this._spawnPowerUp('shield', chosenLane, shieldZ);
         this.distanceSinceShield = 0;
-        this.nextShieldDist = 340 + Math.random() * 200;
+        this.nextShieldDist =
+          CONFIG.PROGRESSION.SHIELD_MIN_DISTANCE +
+          Math.random() * CONFIG.PROGRESSION.SHIELD_MAX_EXTRA_DISTANCE;
+        this.shieldCooldownTimer = CONFIG.PROGRESSION.SHIELD_COOLDOWN_SEC;
       } else {
-        this.distanceSinceShield = this.nextShieldDist - 35;
+        this.distanceSinceShield = minShieldDist - 25;
       }
     }
 
@@ -340,7 +358,9 @@ export class PickupManager {
     this.distanceSincePowerUp = 0;
     this.nextPowerUpDist = 75;
     this.distanceSinceShield = 0;
-    this.nextShieldDist = 280 + Math.random() * 140;
+    this.nextShieldDist =
+      CONFIG.PROGRESSION.SHIELD_MIN_DISTANCE + Math.random() * 140;
+    this.shieldCooldownTimer = CONFIG.PROGRESSION.SHIELD_COOLDOWN_SEC * 0.75;
   }
 
   dispose() {
