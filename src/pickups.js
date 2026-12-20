@@ -162,6 +162,18 @@ export class PickupManager {
     this.pool[item.kind].push(item);
   }
 
+  _hasItemNear(laneX, zPos, minGap = 2.2) {
+    for (const item of this.activeItems) {
+      if (
+        Math.abs(item.group.position.x - laneX) < 0.8 &&
+        Math.abs(item.group.position.z - zPos) < minGap
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   _spawnCoinLine(safeLaneIdx, startZ, count = 4) {
     const lx = CONFIG.LANES[safeLaneIdx];
     for (let i = 0; i < count; i++) {
@@ -203,13 +215,20 @@ export class PickupManager {
       this.distanceSinceCoinWave = 0;
       this.nextCoinWaveDist = 14 + Math.random() * 10;
 
+      const count = 3 + Math.floor(Math.random() * 3);
+      const tailZ = spawnZ - (count - 1) * 2.4;
       const safeLanes = getSafeLanesAtZ
-        ? getSafeLanesAtZ(spawnZ)
-        : [0, 1, 2];
+        ? getSafeLanesAtZ(spawnZ).filter((laneIdx) => {
+            const tailSafe = getSafeLanesAtZ(tailZ);
+            if (!tailSafe.includes(laneIdx)) return false;
+            const lx = CONFIG.LANES[laneIdx];
+            return !this._hasItemNear(lx, spawnZ, 2.2) && !this._hasItemNear(lx, tailZ, 2.2);
+          })
+        : [0, 1, 2].filter((laneIdx) => !this._hasItemNear(CONFIG.LANES[laneIdx], spawnZ, 2.2));
       if (safeLanes.length > 0) {
         const chosenLane =
           safeLanes[Math.floor(Math.random() * safeLanes.length)];
-        this._spawnCoinLine(chosenLane, spawnZ, 3 + Math.floor(Math.random() * 3));
+        this._spawnCoinLine(chosenLane, spawnZ, count);
       }
     }
 
@@ -219,13 +238,14 @@ export class PickupManager {
       this.distanceSinceAmmo = 0;
       this.nextAmmoDist = 22 + Math.random() * 12;
 
-      const safeLanes = getSafeLanesAtZ
-        ? getSafeLanesAtZ(spawnZ - 1.5)
-        : [0, 1, 2];
+      const ammoZ = spawnZ - 1.5;
+      const safeLanes = (getSafeLanesAtZ ? getSafeLanesAtZ(ammoZ) : [0, 1, 2]).filter(
+        (laneIdx) => !this._hasItemNear(CONFIG.LANES[laneIdx], ammoZ, 2.4)
+      );
       if (safeLanes.length > 0) {
         const chosenLane =
           safeLanes[Math.floor(Math.random() * safeLanes.length)];
-        this._spawnPowerUp('ammo', chosenLane, spawnZ - 1.5);
+        this._spawnPowerUp('ammo', chosenLane, ammoZ);
       }
     }
 
@@ -235,14 +255,15 @@ export class PickupManager {
       this.distanceSincePowerUp = 0;
       this.nextPowerUpDist = 42 + Math.random() * 24;
 
-      const safeLanes = getSafeLanesAtZ
-        ? getSafeLanesAtZ(spawnZ - 3)
-        : [0, 1, 2];
+      const powerZ = spawnZ - 3;
+      const safeLanes = (getSafeLanesAtZ ? getSafeLanesAtZ(powerZ) : [0, 1, 2]).filter(
+        (laneIdx) => !this._hasItemNear(CONFIG.LANES[laneIdx], powerZ, 2.4)
+      );
       if (safeLanes.length > 0) {
         const chosenLane =
           safeLanes[Math.floor(Math.random() * safeLanes.length)];
         const kind = Math.random() < 0.5 ? 'shield' : 'boost';
-        this._spawnPowerUp(kind, chosenLane, spawnZ - 3);
+        this._spawnPowerUp(kind, chosenLane, powerZ);
       }
     }
 

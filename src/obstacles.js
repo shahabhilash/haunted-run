@@ -433,6 +433,8 @@ export class ObstacleManager {
     this.activeRoute = null;
     this.routeRemainingEvents = 0;
     this.lastPosture = 'any';
+    this.lastEventType = null;
+    this.lastSafeLanes = [0, 1, 2];
     this.dodgedCount = 0;
 
     // Reusable Box3 for allocation-free collision tests
@@ -832,6 +834,7 @@ export class ObstacleManager {
     }
 
     const candidates = pool.filter((type) => {
+      if (pool.length > 1 && type === this.lastEventType) return false;
       const isJump =
         type === 'broken_bridge' ||
         type === 'iron_spikes' ||
@@ -842,8 +845,8 @@ export class ObstacleManager {
         type === 'swinging_lanterns' ||
         type === 'hanging_branches' ||
         type === 'suspended_beam';
-      if (this.lastPosture === 'jump' && isJump) return Math.random() > 0.65;
-      if (this.lastPosture === 'slide' && isSlide) return Math.random() > 0.65;
+      if (this.lastPosture === 'jump' && isJump) return false;
+      if (this.lastPosture === 'slide' && isSlide) return false;
       return true;
     });
 
@@ -852,15 +855,29 @@ export class ObstacleManager {
   }
 
   _pickBlockedLanes(maxBlocked) {
+    const count = Math.min(maxBlocked, 2); // Never block all 3 lanes on lane-dodge hazards
+
+    // When leaving only 1 safe lane after a 1-safe-lane obstacle, keep safe lane reachable within 1 switch
+    if (count === 2 && this.lastSafeLanes && this.lastSafeLanes.length === 1) {
+      const prevSafe = this.lastSafeLanes[0];
+      const reachable = [0, 1, 2].filter((idx) => Math.abs(idx - prevSafe) <= 1);
+      const safeLane = reachable[Math.floor(Math.random() * reachable.length)];
+      const blocked = [0, 1, 2].filter((idx) => idx !== safeLane);
+      return { blocked, safe: [safeLane] };
+    }
+
     const indices = [0, 1, 2];
     for (let i = indices.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [indices[i], indices[j]] = [indices[j], indices[i]];
     }
-    const count = Math.min(maxBlocked, 2); // Never block all 3 lanes on lane-dodge hazards
     const blocked = indices.slice(0, count).sort((a, b) => a - b);
     const safe = indices.slice(count).sort((a, b) => a - b);
     return { blocked, safe };
+  }
+
+  getSpawnZ(speed) {
+    return -Math.max(72, speed * 4.1);
   }
 
   _addWarningPad(group, laneX, zOffset = 0, lengthScale = 1) {
@@ -2085,7 +2102,7 @@ export class ObstacleManager {
         ? this._createBranchingRouteTemplate()
         : this._createEventTemplate(type);
 
-    const spawnZ = -Math.max(66, speed * 4.4);
+    const spawnZ = this.getSpawnZ(speed);
     ev.group.position.set(0, 0, spawnZ);
     ev.hit = false;
     ev.dodged = false;
@@ -2118,6 +2135,8 @@ export class ObstacleManager {
       }
     }
 
+    let nextSafeLanes = [0, 1, 2];
+
     if (
       type === 'fire_wall' ||
       type === 'spiked_barricade' ||
@@ -2129,7 +2148,8 @@ export class ObstacleManager {
       type === 'wrecked_carriage'
     ) {
       const count = difficulty > 0.32 && Math.random() < 0.55 ? 2 : 1;
-      const { blocked } = this._pickBlockedLanes(count);
+      const { blocked, safe } = this._pickBlockedLanes(count);
+      nextSafeLanes = safe;
       for (let i = 0; i < ev.slots.length; i++) {
         const active = i < blocked.length;
         ev.slots[i].visible = active;
@@ -2141,8 +2161,15 @@ export class ObstacleManager {
         }
       }
     } else if (type === 'damaged_lamp') {
-      const side = Math.random() < 0.5 ? -1 : 1;
+      const preferLeft =
+        this.lastSafeLanes.length === 1 && this.lastSafeLanes[0] === 0
+          ? false
+          : this.lastSafeLanes.length === 1 && this.lastSafeLanes[0] === 2
+          ? true
+          : Math.random() < 0.5;
+      const side = preferLeft ? -1 : 1;
       const blockedLane = side < 0 ? 0 : 2;
+      nextSafeLanes = side < 0 ? [1, 2] : [0, 1];
       const lx = CONFIG.LANES[blockedLane];
       ev.slots[0].position.x = lx;
       ev.allBoxes[0].x = lx;
@@ -2152,7 +2179,8 @@ export class ObstacleManager {
       lampAnim.pivot.position.set(side * 3.65, 0.35, 0);
       lampAnim.pivot.rotation.z = side * 0.94;
     } else if (type === 'falling_pillar' || type === 'rolling_stone') {
-      const { blocked } = this._pickBlockedLanes(1);
+      const { blocked, safe } = this._pickBlockedLanes(1);
+      nextSafeLanes = safe;
       const lx = CONFIG.LANES[blocked[0]];
       ev.slots[0].position.x = lx;
       if (type === 'falling_pillar') {
@@ -2170,7 +2198,15 @@ export class ObstacleManager {
       type === 'suspended_beam'
     ) {
       const spanAll = difficulty > 0.25 || Math.random() < 0.7;
-      const lanes = spanAll ? [0, 1, 2] : this._pickBlockedLanes(2).blocked;
+      let lanes;
+      if (spanAll) {
+        lanes = [0, 1, 2];
+        nextSafeLanes = [0, 1, 2];
+      } else {
+        const picked = this._pickBlockedLanes(2);
+        lanes = picked.blocked;
+        nextSafeLanes = [0, 1, 2]; // All lanes also passable via slide
+      }
       for (let i = 0; i < ev.slots.length; i++) {
         const active = i < lanes.length;
         ev.slots[i].visible = active;
@@ -2183,7 +2219,13 @@ export class ObstacleManager {
         }
       }
     } else if (type === 'falling_tree') {
-      const side = Math.random() < 0.5 ? -1 : 1;
+      const preferLeft =
+        this.lastSafeLanes.length === 1 && this.lastSafeLanes[0] === 0
+          ? false
+          : this.lastSafeLanes.length === 1 && this.lastSafeLanes[0] === 2
+          ? true
+          : Math.random() < 0.5;
+      const side = preferLeft ? -1 : 1;
       const blockedCount = difficulty > 0.45 && Math.random() < 0.5 ? 2 : 1;
       const blocked =
         side < 0
@@ -2193,6 +2235,7 @@ export class ObstacleManager {
           : blockedCount === 2
           ? [1, 2]
           : [2];
+      nextSafeLanes = [0, 1, 2].filter((idx) => !blocked.includes(idx));
 
       for (let i = 0; i < ev.slots.length; i++) {
         const active = i < blocked.length;
@@ -2221,6 +2264,7 @@ export class ObstacleManager {
       type === 'fallen_structure'
     ) {
       const { blocked, safe } = this._pickBlockedLanes(2);
+      nextSafeLanes = safe;
       ev.safeIndicator.position.x = CONFIG.LANES[safe[0]];
       for (let i = 0; i < ev.slots.length; i++) {
         const lx = CONFIG.LANES[blocked[i]];
@@ -2230,11 +2274,14 @@ export class ObstacleManager {
       }
     } else if (type === 'broken_bridge' || type === 'iron_spikes' || type === 'falling_wood_bridge') {
       ev.boxes.push(ev.allBoxes[0]);
+      nextSafeLanes = [0, 1, 2];
     }
 
     this.scene.add(ev.group);
     this.activeEvents.push(ev);
     this.lastPosture = ev.posture;
+    this.lastEventType = type;
+    this.lastSafeLanes = nextSafeLanes;
     this.onGhostSummon(type, EVENT_LABELS[type] || 'Danger Ahead!');
   }
 
@@ -2440,8 +2487,8 @@ export class ObstacleManager {
         const evZ = ev.group.position.z;
         for (const box of ev.boxes) {
           const boxCenterZ = box.followMesh ? evZ + box.followMesh.position.z : evZ;
-          if (Math.abs(boxCenterZ - zPos) > 6.5) continue;
-          if (Math.abs(lx - box.x) <= box.halfW + 0.2) {
+          if (Math.abs(boxCenterZ - zPos) > Math.max(4.5, box.halfD + 4.0)) continue;
+          if (Math.abs(lx - box.x) <= box.halfW + 0.25) {
             blocked = true;
             break;
           }
@@ -2454,12 +2501,20 @@ export class ObstacleManager {
   }
 
   /**
-   * Used by EnemyManager to prevent enemies and obstacles from overlapping unfairly.
+   * Used by EnemyManager and spawn spacing to prevent any overlap across active obstacles & dynamic boulders.
    */
   hasEventNearZ(zPos, margin = 13) {
     for (const ev of this.activeEvents) {
-      if (Math.abs(ev.group.position.z - zPos) <= margin) {
+      const evZ = ev.group.position.z;
+      const baseExtent = ev.type === 'branching_route' ? 3.0 : 0.8;
+      if (Math.abs(evZ - zPos) <= margin + baseExtent) {
         return true;
+      }
+      for (const box of ev.boxes) {
+        const boxCenterZ = box.followMesh ? evZ + box.followMesh.position.z : evZ;
+        if (Math.abs(boxCenterZ - zPos) <= margin + box.halfD) {
+          return true;
+        }
       }
     }
     return false;
@@ -2494,11 +2549,16 @@ export class ObstacleManager {
       this.activeEvents.length < 2 &&
       this.distanceSinceLastSpawn >= this.nextSpawnDistance
     ) {
-      const spawnZ = -Math.max(72, speed * 3.8);
-      const blockedByEnemy = hasEnemyNearZ ? hasEnemyNearZ(spawnZ, 15) : false;
+      const spawnZ = this.getSpawnZ(speed);
+      const minObstacleSep = Math.max(
+        22,
+        speed * THREE.MathUtils.lerp(2.05, 1.12, difficulty)
+      );
+      const blockedByEnemy = hasEnemyNearZ ? hasEnemyNearZ(spawnZ, 16) : false;
+      const blockedByObstacle = this.hasEventNearZ(spawnZ, minObstacleSep);
 
-      if (blockedByEnemy) {
-        this.distanceSinceLastSpawn = this.nextSpawnDistance - 6;
+      if (blockedByEnemy || blockedByObstacle) {
+        this.distanceSinceLastSpawn = this.nextSpawnDistance - 5;
       } else {
         let nextType;
         if (
@@ -2523,7 +2583,13 @@ export class ObstacleManager {
         // Progressive time-based reaction window (2.65s -> 1.24s in extreme survival, always fair)
         const reactionSeconds = THREE.MathUtils.lerp(2.65, 1.24, difficulty);
         const postureBonus =
-          this.lastPosture === 'jump' || this.lastPosture === 'slide' ? 4.2 : 0;
+          this.lastPosture === 'jump'
+            ? 6.0
+            : this.lastPosture === 'slide'
+            ? 5.0
+            : nextType === 'branching_route'
+            ? 4.0
+            : 0;
         this.nextSpawnDistance = Math.max(
           24,
           speed * reactionSeconds + postureBonus
@@ -2628,6 +2694,8 @@ export class ObstacleManager {
     this.activeRoute = null;
     this.routeRemainingEvents = 0;
     this.lastPosture = 'any';
+    this.lastEventType = null;
+    this.lastSafeLanes = [0, 1, 2];
     this.dodgedCount = 0;
   }
 

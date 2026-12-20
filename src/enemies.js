@@ -633,7 +633,7 @@ export class EnemyManager {
     const enemy =
       pool && pool.length > 0 ? pool.pop() : this._createEnemyInstance(id);
 
-    const spawnZ = -Math.max(60, speed * 4.0);
+    const spawnZ = -Math.max(66, speed * 4.0);
     enemy.group.position.set(0, 0, spawnZ);
     enemy.group.scale.set(1, 1, 1);
     enemy.group.rotation.set(0, 0, 0);
@@ -855,9 +855,9 @@ export class EnemyManager {
       this.activeEnemies.length === 0 &&
       this.distanceSinceSpawn >= this.nextSpawnDistance
     ) {
-      const spawnZ = -Math.max(66, speed * 3.8);
+      const spawnZ = -Math.max(66, speed * 4.0);
       const blockedByObstacle = hasObstacleNearZ
-        ? hasObstacleNearZ(spawnZ, 15)
+        ? hasObstacleNearZ(spawnZ, 16)
         : false;
 
       if (!blockedByObstacle) {
