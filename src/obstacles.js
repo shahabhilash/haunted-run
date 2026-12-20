@@ -5,13 +5,12 @@ export const OBSTACLE_TYPES = [
   'fire_wall',
   'falling_pillar',
   'shadow_barrier',
-  'ghost_block',
+  'spiked_barricade',
   'broken_bridge',
   'falling_tree',
-  'flying_spirits',
+  'cursed_statue',
   'collapsing_tunnel',
-  'ghost_hands',
-  'fog_attack',
+  'iron_spikes',
   'rolling_stone',
   'hanging_chains',
   'ancient_gate',
@@ -27,20 +26,19 @@ export const OBSTACLE_TYPES = [
 const OBSTACLE_SEVERITY = {
   fire_wall: 0.62,
   falling_pillar: 0.68,
-  shadow_barrier: 0.44,
-  ghost_block: 0.6,
+  shadow_barrier: 0.48,
+  spiked_barricade: 0.64,
   broken_bridge: 0.74,
   falling_tree: 0.64,
-  flying_spirits: 0.44,
+  cursed_statue: 0.66,
   collapsing_tunnel: 0.76,
-  ghost_hands: 0.46,
-  fog_attack: 0.36,
+  iron_spikes: 0.58,
   rolling_stone: 0.7,
-  hanging_chains: 0.42,
+  hanging_chains: 0.46,
   ancient_gate: 0.74,
   narrow_passage: 0.66,
   underground_crystal: 0.62,
-  cracked_road: 0.42,
+  cracked_road: 0.46,
   collapsing_platform: 0.7,
   broken_stairs: 0.6,
   falling_wood_bridge: 0.72,
@@ -56,8 +54,8 @@ export const ROUTE_CONFIGS = {
       'narrow_passage',
       'underground_crystal',
       'broken_bridge',
-      'fog_attack',
-      'ghost_hands',
+      'cursed_statue',
+      'iron_spikes',
     ],
   },
   center: {
@@ -82,8 +80,7 @@ export const ROUTE_CONFIGS = {
       'falling_wood_bridge',
       'falling_tree',
       'ancient_gate',
-      'ghost_block',
-      'flying_spirits',
+      'spiked_barricade',
     ],
   },
 };
@@ -91,14 +88,13 @@ export const ROUTE_CONFIGS = {
 const EVENT_LABELS = {
   fire_wall: 'Fire Barrier — Switch Lanes!',
   falling_pillar: 'Broken Temple Pillar — Dodge!',
-  shadow_barrier: 'Shadow Barrier — Slide!',
-  ghost_block: 'Phantom Blocking Path — Switch Lanes!',
+  shadow_barrier: 'Spiked Crossbeam — Slide!',
+  spiked_barricade: 'Spiked Timber Barricade — Switch Lanes!',
   broken_bridge: 'Missing Bridge Section — Jump!',
   falling_tree: 'Fallen Tree — Dodge!',
-  flying_spirits: 'Flying Spirits — Avoid!',
+  cursed_statue: 'Cursed Stone Statue — Dodge!',
   collapsing_tunnel: 'Collapsing Tunnel — Follow Safe Light!',
-  ghost_hands: 'Ghost Hands — Jump!',
-  fog_attack: 'Fog Attack — Follow Glowing Path!',
+  iron_spikes: 'Erupting Iron Spikes — Jump!',
   rolling_stone: 'Rolling Stone — Switch Lanes!',
   hanging_chains: 'Hanging Chains — Slide!',
   ancient_gate: 'Ancient Stone Gate — Take Open Arch!',
@@ -257,58 +253,20 @@ export class ObstacleManager {
           roughness: 0.25,
         })
       ),
+      // Solid Horror Trap Materials & Geometries
       fireCoreMat: this._track(
         new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.9 })
       ),
-      shadowMat: this._track(
-        new THREE.MeshStandardMaterial({
-          color: 0x090812,
-          emissive: 0x45143b,
-          emissiveIntensity: 1.25,
-          transparent: true,
-          opacity: 0.9,
-          roughness: 0.4,
-        })
-      ),
-      phantomMat: this._track(
-        new THREE.MeshStandardMaterial({
-          color: 0x0c0e18,
-          emissive: 0x4a0b1d,
-          emissiveIntensity: 0.95,
-          transparent: true,
-          opacity: 0.9,
-        })
-      ),
-      eyeGlowMat: this._track(new THREE.MeshBasicMaterial({ color: 0xff2238 })),
       chasmMat: this._track(
         new THREE.MeshBasicMaterial({ color: 0x030408, side: THREE.DoubleSide })
       ),
-      spiritMat: this._track(
+      rustedIronMat: this._track(
         new THREE.MeshStandardMaterial({
-          color: 0x8be4ff,
-          emissive: 0x4e7eff,
-          emissiveIntensity: 1.9,
-          transparent: true,
-          opacity: 0.88,
-        })
-      ),
-      handMat: this._track(
-        new THREE.MeshStandardMaterial({
-          color: 0x8899b8,
-          emissive: 0x3b1838,
-          emissiveIntensity: 1.1,
-          transparent: true,
-          opacity: 0.9,
-        })
-      ),
-      fogMat: this._track(
-        new THREE.MeshStandardMaterial({
-          color: 0x1e1830,
-          emissive: 0x26103b,
-          emissiveIntensity: 0.75,
-          transparent: true,
-          opacity: 0.82,
-          roughness: 1,
+          color: 0x3b2220,
+          emissive: 0x1a0605,
+          emissiveIntensity: 0.35,
+          roughness: 0.62,
+          metalness: 0.68,
         })
       ),
 
@@ -317,22 +275,21 @@ export class ObstacleManager {
       flameConeGeo: this._track(new THREE.ConeGeometry(0.4, 2.35, 5)),
       pillarColGeo: this._track(new THREE.CylinderGeometry(0.42, 0.48, 3.5, 8)),
       shadowPostGeo: this._track(new THREE.CylinderGeometry(0.14, 0.18, 2.8, 6)),
-      shadowBeamGeo: this._track(new THREE.BoxGeometry(2.15, 1.65, 0.52)),
-      phantomBodyGeo: this._track(new THREE.ConeGeometry(0.54, 2.4, 7)),
-      phantomHeadGeo: this._track(new THREE.SphereGeometry(0.25, 8, 8)),
-      phantomEyeGeo: this._track(new THREE.SphereGeometry(0.05, 6, 6)),
+      shadowBeamGeo: this._track(new THREE.BoxGeometry(2.15, 1.25, 0.52)),
+      barricadeLogGeo: this._track(new THREE.CylinderGeometry(0.18, 0.2, 1.85, 7)),
+      barricadeStakeGeo: this._track(new THREE.ConeGeometry(0.12, 1.55, 6)),
+      statuePlinthGeo: this._track(new THREE.BoxGeometry(1.45, 0.65, 1.05)),
+      statueTorsoGeo: this._track(new THREE.CylinderGeometry(0.42, 0.56, 1.65, 7)),
+      statueHeadGeo: this._track(new THREE.DodecahedronGeometry(0.38, 0)),
+      spikePlateGeo: this._track(new THREE.BoxGeometry(1.7, 0.14, 0.85)),
+      floorSpikeGeo: this._track(new THREE.ConeGeometry(0.12, 0.92, 5)),
       chasmGeo: this._track(new THREE.PlaneGeometry(7.9, 1.75)),
       ledgeGeo: this._track(new THREE.BoxGeometry(7.9, 0.16, 0.32)),
       treeTrunkGeo: this._track(new THREE.CylinderGeometry(0.24, 0.4, 4.3, 7)),
       treeBranchGeo: this._track(new THREE.CylinderGeometry(0.08, 0.15, 1.5, 5)),
-      spiritCoreGeo: this._track(new THREE.SphereGeometry(0.34, 10, 10)),
-      spiritTailGeo: this._track(new THREE.ConeGeometry(0.28, 1.25, 6)),
       tunnelArchTopGeo: this._track(new THREE.BoxGeometry(9.2, 0.85, 1.35)),
       tunnelWallGeo: this._track(new THREE.BoxGeometry(0.9, 5.4, 1.35)),
       tunnelSlabGeo: this._track(new THREE.BoxGeometry(1.85, 2.7, 1.15)),
-      handPalmGeo: this._track(new THREE.BoxGeometry(0.3, 0.45, 0.14)),
-      fingerGeo: this._track(new THREE.ConeGeometry(0.05, 0.55, 4)),
-      fogCloudGeo: this._track(new THREE.DodecahedronGeometry(0.95, 0)),
 
       // New Precision Obstacles & Broken Path Geometries
       boulderGeo: this._track(new THREE.DodecahedronGeometry(0.8, 1)),
@@ -389,18 +346,18 @@ export class ObstacleManager {
     let pool;
     if (t < 30 && distance < 380) {
       // 0-30s: Simple, immediately readable obstacles
-      pool = ['fire_wall', 'ghost_block', 'shadow_barrier', 'broken_bridge'];
+      pool = ['fire_wall', 'spiked_barricade', 'shadow_barrier', 'broken_bridge'];
     } else if (t < 60 && distance < 860) {
       // 30-60s: Moderate lane-switching & agility hazards
       pool = [
         'fire_wall',
-        'ghost_block',
+        'spiked_barricade',
         'shadow_barrier',
         'broken_bridge',
         'falling_tree',
-        'flying_spirits',
+        'cursed_statue',
         'rolling_stone',
-        'ghost_hands',
+        'iron_spikes',
       ];
     } else if (t < 90 && distance < 1450) {
       // 60-90s: Falling objects & complex obstacle variety
@@ -408,12 +365,11 @@ export class ObstacleManager {
         'fire_wall',
         'falling_pillar',
         'shadow_barrier',
-        'ghost_block',
+        'spiked_barricade',
         'broken_bridge',
         'falling_tree',
-        'flying_spirits',
-        'ghost_hands',
-        'fog_attack',
+        'cursed_statue',
+        'iron_spikes',
         'rolling_stone',
         'hanging_chains',
         'cracked_road',
@@ -438,7 +394,7 @@ export class ObstacleManager {
     const candidates = pool.filter((type) => {
       const isJump =
         type === 'broken_bridge' ||
-        type === 'ghost_hands' ||
+        type === 'iron_spikes' ||
         type === 'falling_wood_bridge';
       const isSlide = type === 'shadow_barrier' || type === 'hanging_chains';
       if (this.lastPosture === 'jump' && isJump) return Math.random() > 0.65;
@@ -580,11 +536,19 @@ export class ObstacleManager {
       for (let s = 0; s < 3; s++) {
         const slot = new THREE.Group();
         this._addWarningPad(slot, 0, 0, 0.9);
-        const bar = new THREE.Mesh(this.shared.shadowBeamGeo, this.shared.shadowMat);
-        bar.position.set(0, 1.94, 0);
+        const beamGroup = new THREE.Group();
+        beamGroup.position.set(0, 2.05, 0);
+        const bar = new THREE.Mesh(this.shared.shadowBeamGeo, this.shared.woodMat);
         bar.castShadow = true;
-        slot.add(bar);
-        animParts.push({ kind: 'pulse_y', mesh: bar, baseY: 1.94, amp: 0.04 });
+        beamGroup.add(bar);
+        for (let sp = -0.65; sp <= 0.65; sp += 0.43) {
+          const spike = new THREE.Mesh(this.shared.floorSpikeGeo, this.shared.rustedIronMat);
+          spike.rotation.x = Math.PI;
+          spike.position.set(sp, -0.78, 0);
+          beamGroup.add(spike);
+        }
+        slot.add(beamGroup);
+        animParts.push({ kind: 'pulse_y', mesh: beamGroup, baseY: 2.05, amp: 0.03 });
 
         const arrow = new THREE.Mesh(this.shared.chevronGeo, this.shared.safePathMat);
         arrow.rotation.x = Math.PI;
@@ -600,30 +564,31 @@ export class ObstacleManager {
         post.position.set(side * 3.85, 1.4, 0);
         group.add(post);
       }
-    } else if (type === 'ghost_block') {
-      severity = 0.4;
+    } else if (type === 'spiked_barricade') {
+      severity = 0.42;
       for (let s = 0; s < 2; s++) {
         const slot = new THREE.Group();
         this._addWarningPad(slot, 0, 0, 1);
-        const phantom = new THREE.Group();
-        const body = new THREE.Mesh(this.shared.phantomBodyGeo, this.shared.phantomMat);
-        body.position.y = 1.32;
-        body.castShadow = true;
-        phantom.add(body);
-        const head = new THREE.Mesh(this.shared.phantomHeadGeo, this.shared.phantomMat);
-        head.position.y = 2.45;
-        phantom.add(head);
-        const eyeL = new THREE.Mesh(this.shared.phantomEyeGeo, this.shared.eyeGlowMat);
-        eyeL.position.set(-0.08, 2.48, 0.22);
-        const eyeR = new THREE.Mesh(this.shared.phantomEyeGeo, this.shared.eyeGlowMat);
-        eyeR.position.set(0.08, 2.48, 0.22);
-        phantom.add(eyeL, eyeR);
-
-        slot.add(phantom);
+        for (let row = 0; row < 2; row++) {
+          const log = new THREE.Mesh(this.shared.barricadeLogGeo, this.shared.woodMat);
+          log.rotation.z = Math.PI / 2;
+          log.position.set(0, 0.38 + row * 0.62, 0);
+          log.castShadow = true;
+          slot.add(log);
+        }
+        for (let st = -0.65; st <= 0.65; st += 0.32) {
+          const stake = new THREE.Mesh(
+            this.shared.barricadeStakeGeo,
+            Math.abs(st) < 0.2 ? this.shared.rustedIronMat : this.shared.woodMat
+          );
+          stake.position.set(st, 1.25, 0.08);
+          stake.rotation.x = 0.22;
+          stake.castShadow = true;
+          slot.add(stake);
+        }
         group.add(slot);
         slots.push(slot);
-        animParts.push({ kind: 'hover', mesh: phantom, baseY: 0.15, phase: s });
-        boxes.push({ x: 0, halfW: 0.74, minY: 0, maxY: 2.6, halfD: 0.48 });
+        boxes.push({ x: 0, halfW: 0.82, minY: 0, maxY: 2.05, halfD: 0.48 });
       }
     } else if (type === 'broken_bridge') {
       posture = 'jump';
@@ -664,35 +629,35 @@ export class ObstacleManager {
       animParts.push({
         kind: 'fall_tree',
         pivot,
+        trunk,
         branch: br,
         side: -1,
         targetAngle: -(Math.PI / 2 - 0.14),
         progress: 0,
       });
-    } else if (type === 'flying_spirits') {
-      severity = 0.36;
+    } else if (type === 'cursed_statue') {
+      severity = 0.44;
+      safeIndicator = new THREE.Group();
+      this._addSafeIndicator(safeIndicator, 0);
+      group.add(safeIndicator);
       for (let s = 0; s < 2; s++) {
         const slot = new THREE.Group();
-        this._addWarningPad(slot, 0, 2.2, 2.4);
-        const spirit = new THREE.Group();
-        spirit.position.set(0, 1.1, -6.5);
-        spirit.add(new THREE.Mesh(this.shared.spiritCoreGeo, this.shared.spiritMat));
-        const tail = new THREE.Mesh(this.shared.spiritTailGeo, this.shared.spiritMat);
-        tail.rotation.x = -Math.PI / 2;
-        tail.position.z = -0.8;
-        spirit.add(tail);
-        slot.add(spirit);
+        this._addWarningPad(slot, 0, 0, 1.0);
+        const plinth = new THREE.Mesh(this.shared.statuePlinthGeo, this.shared.crackedStoneMat);
+        plinth.position.set(0, 0.32, 0);
+        plinth.castShadow = true;
+        slot.add(plinth);
+        const torso = new THREE.Mesh(this.shared.statueTorsoGeo, this.shared.stoneMat);
+        torso.position.set(0, 1.45, 0);
+        torso.castShadow = true;
+        slot.add(torso);
+        const head = new THREE.Mesh(this.shared.statueHeadGeo, this.shared.crackedStoneMat);
+        head.position.set(0, 2.48, 0);
+        head.castShadow = true;
+        slot.add(head);
         group.add(slot);
         slots.push(slot);
-        animParts.push({ kind: 'spirit_swoop', mesh: spirit, phase: s * 1.4 });
-        boxes.push({
-          x: 0,
-          halfW: 0.68,
-          minY: 0.4,
-          maxY: 2.0,
-          halfD: 0.55,
-          followMesh: spirit,
-        });
+        boxes.push({ x: 0, halfW: 0.78, minY: 0, maxY: 2.75, halfD: 0.52 });
       }
     } else if (type === 'collapsing_tunnel') {
       severity = 0.48;
@@ -719,44 +684,29 @@ export class ObstacleManager {
         animParts.push({ kind: 'slam_slab', mesh: slab, progress: 0 });
         boxes.push({ x: 0, halfW: 0.78, minY: 0, maxY: 2.65, halfD: 0.6 });
       }
-    } else if (type === 'ghost_hands') {
+    } else if (type === 'iron_spikes') {
       posture = 'jump';
-      severity = 0.38;
+      severity = 0.42;
       for (const lx of CONFIG.LANES) {
-        this._addWarningPad(group, lx, 0, 0.85);
-        const handGroup = new THREE.Group();
-        handGroup.position.set(lx, -0.95, 0);
-        for (let h = -1; h <= 1; h += 2) {
-          const palm = new THREE.Mesh(this.shared.handPalmGeo, this.shared.handMat);
-          palm.position.set(h * 0.42, 0.35, 0);
-          handGroup.add(palm);
-          for (let f = -1; f <= 1; f++) {
-            const finger = new THREE.Mesh(this.shared.fingerGeo, this.shared.handMat);
-            finger.position.set(h * 0.42 + f * 0.09, 0.72, 0);
-            handGroup.add(finger);
+        this._addWarningPad(group, lx, 0, 0.9);
+        const plate = new THREE.Mesh(this.shared.spikePlateGeo, this.shared.ironMat);
+        plate.position.set(lx, 0.06, 0);
+        group.add(plate);
+
+        const spikeGroup = new THREE.Group();
+        spikeGroup.position.set(lx, -0.85, 0);
+        for (let xOff = -0.58; xOff <= 0.58; xOff += 0.38) {
+          for (let zOff = -0.22; zOff <= 0.22; zOff += 0.44) {
+            const spike = new THREE.Mesh(this.shared.floorSpikeGeo, this.shared.rustedIronMat);
+            spike.position.set(xOff, 0.46, zOff);
+            spike.castShadow = true;
+            spikeGroup.add(spike);
           }
         }
-        group.add(handGroup);
-        animParts.push({ kind: 'erupt_hands', mesh: handGroup, progress: 0 });
+        group.add(spikeGroup);
+        animParts.push({ kind: 'erupt_spikes', mesh: spikeGroup, progress: 0 });
       }
-      boxes.push({ x: 0, halfW: 3.35, minY: 0, maxY: 0.98, halfD: 0.46 });
-    } else if (type === 'fog_attack') {
-      severity = 0.34;
-      safeIndicator = new THREE.Group();
-      this._addSafeIndicator(safeIndicator, 0);
-      group.add(safeIndicator);
-      for (let s = 0; s < 2; s++) {
-        const slot = new THREE.Group();
-        for (let c = 0; c < 3; c++) {
-          const cloud = new THREE.Mesh(this.shared.fogCloudGeo, this.shared.fogMat);
-          cloud.position.set((c - 1) * 0.3, 1.1 + (c % 2) * 0.55, (c - 1) * 0.65);
-          slot.add(cloud);
-          animParts.push({ kind: 'fog_swirl', mesh: cloud, phase: s + c });
-        }
-        group.add(slot);
-        slots.push(slot);
-        boxes.push({ x: 0, halfW: 0.76, minY: 0, maxY: 2.55, halfD: 0.95 });
-      }
+      boxes.push({ x: 0, halfW: 3.35, minY: 0, maxY: 0.96, halfD: 0.46 });
     } else if (type === 'rolling_stone') {
       severity = 0.42;
       const slot = new THREE.Group();
@@ -981,11 +931,9 @@ export class ObstacleManager {
       } else if (part.kind === 'slam_slab') {
         part.progress = 0;
         part.mesh.position.y = type === 'ancient_gate' ? 4.0 : 4.4;
-      } else if (part.kind === 'erupt_hands') {
+      } else if (part.kind === 'erupt_spikes') {
         part.progress = 0;
-        part.mesh.position.y = -0.95;
-      } else if (part.kind === 'spirit_swoop') {
-        part.mesh.position.z = -6.5;
+        part.mesh.position.y = -0.85;
       } else if (part.kind === 'roll_stone') {
         part.mesh.position.z = -5.5;
         part.mesh.rotation.x = 0;
@@ -1002,8 +950,7 @@ export class ObstacleManager {
 
     if (
       type === 'fire_wall' ||
-      type === 'ghost_block' ||
-      type === 'flying_spirits' ||
+      type === 'spiked_barricade' ||
       type === 'underground_crystal' ||
       type === 'cracked_road' ||
       type === 'broken_stairs'
@@ -1070,11 +1017,20 @@ export class ObstacleManager {
       treeAnim.side = side;
       treeAnim.targetAngle = side * (Math.PI / 2 - 0.14);
       treeAnim.pivot.position.set(side * 4.2, 0, 0);
-      treeAnim.branch.position.set(-side * 0.5, 3.0, 0);
+      if (blockedCount === 2) {
+        treeAnim.trunk.scale.y = 1;
+        treeAnim.trunk.position.y = 2.15;
+        treeAnim.branch.position.set(-side * 0.5, 3.0, 0);
+      } else {
+        // Trim visual trunk so 1-lane trees do not extend into the safe center lane
+        treeAnim.trunk.scale.y = 0.62;
+        treeAnim.trunk.position.y = 1.33;
+        treeAnim.branch.position.set(-side * 0.45, 1.75, 0);
+      }
       treeAnim.branch.rotation.z = side * 0.65;
     } else if (
       type === 'collapsing_tunnel' ||
-      type === 'fog_attack' ||
+      type === 'cursed_statue' ||
       type === 'ancient_gate' ||
       type === 'narrow_passage' ||
       type === 'collapsing_platform'
@@ -1087,7 +1043,7 @@ export class ObstacleManager {
         ev.allBoxes[i].x = lx;
         ev.boxes.push(ev.allBoxes[i]);
       }
-    } else if (type === 'broken_bridge' || type === 'ghost_hands' || type === 'falling_wood_bridge') {
+    } else if (type === 'broken_bridge' || type === 'iron_spikes' || type === 'falling_wood_bridge') {
       ev.boxes.push(ev.allBoxes[0]);
     }
 
@@ -1155,23 +1111,15 @@ export class ObstacleManager {
           const startY = ev.type === 'ancient_gate' ? 4.0 : 4.4;
           part.mesh.position.y = THREE.MathUtils.lerp(startY, 1.38, eased);
         }
-      } else if (part.kind === 'erupt_hands') {
+      } else if (part.kind === 'erupt_spikes') {
         if (z > -34 && part.progress < 1) {
           if (part.progress === 0 && !ev.triggerSoundPlayed) {
             ev.triggerSoundPlayed = true;
             this.onObstacleTrigger(ev.type);
           }
-          part.progress = Math.min(1, part.progress + dt * 2.8);
-          part.mesh.position.y = THREE.MathUtils.lerp(-0.95, 0.05, part.progress);
+          part.progress = Math.min(1, part.progress + dt * 3.0);
+          part.mesh.position.y = THREE.MathUtils.lerp(-0.85, 0.08, part.progress);
         }
-      } else if (part.kind === 'spirit_swoop') {
-        if (z > -45 && !ev.triggerSoundPlayed) {
-          ev.triggerSoundPlayed = true;
-          this.onObstacleTrigger(ev.type);
-        }
-        part.mesh.position.z += speed * 0.25 * dt;
-        part.mesh.position.y =
-          1.08 + Math.sin(this.elapsed * 6 + part.phase) * 0.24;
       } else if (part.kind === 'roll_stone') {
         if (z > -45 && !ev.triggerSoundPlayed) {
           ev.triggerSoundPlayed = true;
@@ -1189,13 +1137,6 @@ export class ObstacleManager {
           part.mesh.position.y = THREE.MathUtils.lerp(0.06, -1.35, part.progress * part.progress);
           part.mesh.rotation.x = (part.dir || 1) * part.progress * 0.65;
         }
-      } else if (part.kind === 'fog_swirl') {
-        if (z > -42 && !ev.triggerSoundPlayed) {
-          ev.triggerSoundPlayed = true;
-          this.onObstacleTrigger(ev.type);
-        }
-        part.mesh.rotation.y += dt * 1.4;
-        part.mesh.rotation.z += dt * 0.9;
       }
     }
 
@@ -1204,7 +1145,8 @@ export class ObstacleManager {
       z > -36 &&
       (ev.type === 'fire_wall' ||
         ev.type === 'shadow_barrier' ||
-        ev.type === 'ghost_block' ||
+        ev.type === 'spiked_barricade' ||
+        ev.type === 'cursed_statue' ||
         ev.type === 'broken_bridge' ||
         ev.type === 'hanging_chains' ||
         ev.type === 'narrow_passage' ||
@@ -1262,8 +1204,10 @@ export class ObstacleManager {
       const lx = CONFIG.LANES[laneIdx];
       let blocked = false;
       for (const ev of this.activeEvents) {
-        if (Math.abs(ev.group.position.z - zPos) > 6.5) continue;
+        const evZ = ev.group.position.z;
         for (const box of ev.boxes) {
+          const boxCenterZ = box.followMesh ? evZ + box.followMesh.position.z : evZ;
+          if (Math.abs(boxCenterZ - zPos) > 6.5) continue;
           if (Math.abs(lx - box.x) <= box.halfW + 0.2) {
             blocked = true;
             break;

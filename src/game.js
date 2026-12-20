@@ -224,16 +224,13 @@ export class Game {
         this.audio.playTreeCrack(pan);
         break;
       case 'shadow_barrier':
-      case 'flying_spirits':
-      case 'ghost_block':
-        this.audio.playShadowWhoosh(pan);
+      case 'spiked_barricade':
+        this.audio.playTreeCrack(pan);
         break;
-      case 'ghost_hands':
+      case 'iron_spikes':
+      case 'cursed_statue':
       case 'underground_crystal':
-        this.audio.playGhostHands(pan);
-        break;
-      case 'fog_attack':
-        this.audio.playFogAttack(pan);
+        this.audio.playStoneCrash(pan);
         break;
       default:
         break;

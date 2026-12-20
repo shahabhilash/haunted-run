@@ -1102,10 +1102,10 @@ export class ProceduralEnvironment {
       }
     }
 
-    // Subtle moving ground mist sheet
+    // Keep subtle ground mist strictly outside the running track shoulders
     const mist = new THREE.Mesh(this.shared.mistSheetGeo, this.shared.mistSheetMat);
     mist.rotation.x = -Math.PI / 2;
-    mist.position.set(0, 0.16, variant === 0 ? -4 : 4);
+    mist.position.set(variant === 0 ? -7.8 : 7.8, 0.16, variant === 0 ? -4 : 4);
     group.add(mist);
 
     this._addInstancedGroundClutter(group, 100 + variant, false);
@@ -1177,7 +1177,7 @@ export class ProceduralEnvironment {
 
     const mist = new THREE.Mesh(this.shared.mistSheetGeo, this.shared.mistSheetMat);
     mist.rotation.x = -Math.PI / 2;
-    mist.position.set(0, 0.2, 0);
+    mist.position.set(variant === 0 ? 7.8 : -7.8, 0.2, 0);
     group.add(mist);
 
     this._addInstancedGroundClutter(group, 200 + variant, true);
