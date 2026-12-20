@@ -31,15 +31,19 @@ export class PickupManager {
 
     this.elapsed = 0;
     this.distanceSinceCoinWave = 0;
-    this.nextCoinWaveDist = 16;
+    this.nextCoinWaveDist = 18;
     this.distanceSinceAmmo = 0;
-    this.nextAmmoDist = 22;
+    this.nextAmmoDist = 52;
     this.distanceSincePowerUp = 0;
-    this.nextPowerUpDist = 75;
+    this.nextPowerUpDist =
+      CONFIG.PROGRESSION.BOOST_MIN_DISTANCE + Math.random() * 60;
+    this.boostCooldownTimer = CONFIG.PROGRESSION.BOOST_COOLDOWN_SEC * 0.65;
     this.distanceSinceShield = 0;
     this.nextShieldDist =
       CONFIG.PROGRESSION.SHIELD_MIN_DISTANCE + Math.random() * 140;
     this.shieldCooldownTimer = CONFIG.PROGRESSION.SHIELD_COOLDOWN_SEC * 0.75;
+    this.distanceSinceAnyPowerUp = CONFIG.PROGRESSION.ANY_POWERUP_MIN_GAP_M;
+    this.anyPowerUpCooldownTimer = 0;
 
     this._tempBox = new THREE.Box3();
     this._tempMin = new THREE.Vector3();
@@ -206,11 +210,20 @@ export class PickupManager {
    * @param {boolean} isPlaying
    * @param {THREE.Box3} playerBox
    * @param {(z: number) => number[]} [getSafeLanesAtZ]
-   * @param {boolean} [hasActiveShield]
+   * @param {boolean | { hasActiveShield?: boolean, hasActiveBoost?: boolean }} [activeState]
    */
-  update(dt, speed, isPlaying, playerBox, getSafeLanesAtZ = null, hasActiveShield = false) {
+  update(dt, speed, isPlaying, playerBox, getSafeLanesAtZ = null, activeState = false) {
     this.elapsed += dt;
     if (!isPlaying || speed <= 0) return;
+
+    const hasActiveShield =
+      typeof activeState === 'object' && activeState !== null
+        ? Boolean(activeState.hasActiveShield)
+        : Boolean(activeState);
+    const hasActiveBoost =
+      typeof activeState === 'object' && activeState !== null
+        ? Boolean(activeState.hasActiveBoost)
+        : false;
 
     const spawnZ = -Math.max(62, speed * 4.0);
 
@@ -218,7 +231,7 @@ export class PickupManager {
     this.distanceSinceCoinWave += speed * dt;
     if (this.distanceSinceCoinWave >= this.nextCoinWaveDist) {
       this.distanceSinceCoinWave = 0;
-      this.nextCoinWaveDist = 14 + Math.random() * 10;
+      this.nextCoinWaveDist = 18 + Math.random() * 12;
 
       const count = 3 + Math.floor(Math.random() * 3);
       const tailZ = spawnZ - (count - 1) * 2.4;
@@ -237,11 +250,11 @@ export class PickupManager {
       }
     }
 
-    // Periodic supernatural ammo pickups (balanced & frequent enough for tactical combat)
+    // Periodic supernatural ammo pickups (uncommon enough to reward accurate aiming)
     this.distanceSinceAmmo += speed * dt;
     if (this.distanceSinceAmmo >= this.nextAmmoDist) {
       this.distanceSinceAmmo = 0;
-      this.nextAmmoDist = 22 + Math.random() * 12;
+      this.nextAmmoDist = 52 + Math.random() * 28;
 
       const ammoZ = spawnZ - 1.5;
       const safeLanes = (getSafeLanesAtZ ? getSafeLanesAtZ(ammoZ) : [0, 1, 2]).filter(
@@ -254,20 +267,55 @@ export class PickupManager {
       }
     }
 
-    // Periodic Speed Boost power-ups
-    this.distanceSincePowerUp += speed * dt;
-    if (this.distanceSincePowerUp >= this.nextPowerUpDist) {
-      this.distanceSincePowerUp = 0;
-      this.nextPowerUpDist = 75 + Math.random() * 40;
+    // Cross-powerup spacing timers keep boosts & safety balls well separated
+    this.distanceSinceAnyPowerUp += speed * dt;
+    if (this.anyPowerUpCooldownTimer > 0) {
+      this.anyPowerUpCooldownTimer = Math.max(0, this.anyPowerUpCooldownTimer - dt);
+    }
+    const powerUpOnTrack = this.activeItems.some(
+      (item) => item.kind === 'boost' || item.kind === 'shield'
+    );
+    const crossSpacingReady =
+      !powerUpOnTrack &&
+      this.anyPowerUpCooldownTimer <= 0 &&
+      this.distanceSinceAnyPowerUp >= CONFIG.PROGRESSION.ANY_POWERUP_MIN_GAP_M;
 
+    // Periodic Speed Boost power-ups (uncommon burst; never grants obstacle invincibility)
+    this.distanceSincePowerUp += speed * dt;
+    if (hasActiveBoost) {
+      this.boostCooldownTimer = Math.max(this.boostCooldownTimer, 5.0);
+    } else if (this.boostCooldownTimer > 0) {
+      this.boostCooldownTimer = Math.max(0, this.boostCooldownTimer - dt);
+    }
+
+    const minBoostDist = Math.max(
+      CONFIG.PROGRESSION.BOOST_MIN_DISTANCE,
+      this.nextPowerUpDist
+    );
+    if (
+      this.boostCooldownTimer <= 0 &&
+      this.distanceSincePowerUp >= minBoostDist
+    ) {
+      const blockedByActive = hasActiveBoost || hasActiveShield || !crossSpacingReady;
       const powerZ = spawnZ - 3;
-      const safeLanes = (getSafeLanesAtZ ? getSafeLanesAtZ(powerZ) : [0, 1, 2]).filter(
-        (laneIdx) => !this._hasItemNear(CONFIG.LANES[laneIdx], powerZ, 2.4)
-      );
+      const safeLanes = blockedByActive
+        ? []
+        : (getSafeLanesAtZ ? getSafeLanesAtZ(powerZ) : [0, 1, 2]).filter(
+            (laneIdx) => !this._hasItemNear(CONFIG.LANES[laneIdx], powerZ, 2.6)
+          );
       if (safeLanes.length > 0) {
         const chosenLane =
           safeLanes[Math.floor(Math.random() * safeLanes.length)];
         this._spawnPowerUp('boost', chosenLane, powerZ);
+        this.distanceSincePowerUp = 0;
+        this.nextPowerUpDist =
+          CONFIG.PROGRESSION.BOOST_MIN_DISTANCE +
+          Math.random() * CONFIG.PROGRESSION.BOOST_MAX_EXTRA_DISTANCE;
+        this.boostCooldownTimer = CONFIG.PROGRESSION.BOOST_COOLDOWN_SEC;
+        this.distanceSinceAnyPowerUp = 0;
+        this.anyPowerUpCooldownTimer = CONFIG.PROGRESSION.ANY_POWERUP_COOLDOWN_SEC;
+      } else {
+        this.distanceSincePowerUp = minBoostDist - 20;
       }
     }
 
@@ -288,7 +336,9 @@ export class PickupManager {
       this.distanceSinceShield >= minShieldDist
     ) {
       const shieldAlreadyOut =
-        hasActiveShield || this.activeItems.some((item) => item.kind === 'shield');
+        hasActiveShield ||
+        hasActiveBoost ||
+        !crossSpacingReady;
       const shieldZ = spawnZ - 4.5;
       const safeLanes = shieldAlreadyOut
         ? []
@@ -304,6 +354,8 @@ export class PickupManager {
           CONFIG.PROGRESSION.SHIELD_MIN_DISTANCE +
           Math.random() * CONFIG.PROGRESSION.SHIELD_MAX_EXTRA_DISTANCE;
         this.shieldCooldownTimer = CONFIG.PROGRESSION.SHIELD_COOLDOWN_SEC;
+        this.distanceSinceAnyPowerUp = 0;
+        this.anyPowerUpCooldownTimer = CONFIG.PROGRESSION.ANY_POWERUP_COOLDOWN_SEC;
       } else {
         this.distanceSinceShield = minShieldDist - 25;
       }
@@ -352,15 +404,19 @@ export class PickupManager {
       this._release(item);
     }
     this.distanceSinceCoinWave = 0;
-    this.nextCoinWaveDist = 14;
+    this.nextCoinWaveDist = 18;
     this.distanceSinceAmmo = 0;
-    this.nextAmmoDist = 22;
+    this.nextAmmoDist = 52;
     this.distanceSincePowerUp = 0;
-    this.nextPowerUpDist = 75;
+    this.nextPowerUpDist =
+      CONFIG.PROGRESSION.BOOST_MIN_DISTANCE + Math.random() * 60;
+    this.boostCooldownTimer = CONFIG.PROGRESSION.BOOST_COOLDOWN_SEC * 0.65;
     this.distanceSinceShield = 0;
     this.nextShieldDist =
       CONFIG.PROGRESSION.SHIELD_MIN_DISTANCE + Math.random() * 140;
     this.shieldCooldownTimer = CONFIG.PROGRESSION.SHIELD_COOLDOWN_SEC * 0.75;
+    this.distanceSinceAnyPowerUp = CONFIG.PROGRESSION.ANY_POWERUP_MIN_GAP_M;
+    this.anyPowerUpCooldownTimer = 0;
   }
 
   dispose() {

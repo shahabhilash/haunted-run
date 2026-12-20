@@ -101,7 +101,7 @@ export class Game {
         this.coins += 1;
         this.score += CONFIG.PROGRESSION.COIN_VALUE * this.getMultiplier();
         this.audio.playCoin(this.player.group.position.x / 3.5);
-        this.ghost.registerCleanDodge(0.015);
+        this.ghost.registerCleanDodge(0.008);
       },
       onPowerUp: (kind) => {
         this.audio.playPowerUp();
@@ -110,7 +110,7 @@ export class Game {
           this.eventAlert = 'Shield Ward Active!';
         } else {
           this.boostTimer = CONFIG.PROGRESSION.BOOST_DURATION;
-          this.ghost.registerCleanDodge(0.16);
+          this.ghost.registerCleanDodge(0.1);
           this.eventAlert = 'Spectral Speed Boost!';
         }
         this.eventAlertTimer = 2.0;
@@ -934,7 +934,7 @@ export class Game {
     }
     const playerBox = this.player.getCollisionBounds();
 
-    const isInvulnerable = this.hitCooldownTimer > 0 || this.boostTimer > 0;
+    const isInvulnerable = this.hitCooldownTimer > 0;
     this.obstacles.update(
       dt,
       activeSpeed,
@@ -968,7 +968,10 @@ export class Game {
         if (this.enemies.hasEnemyNearZ(z, 8)) return [];
         return this.obstacles.getSafeLanesAtZ(z);
       },
-      this.shieldTimer > 0
+      {
+        hasActiveShield: this.shieldTimer > 0,
+        hasActiveBoost: this.boostTimer > 0,
+      }
     );
 
     this.projectiles.update(
