@@ -225,7 +225,9 @@ export class PickupManager {
         ? Boolean(activeState.hasActiveBoost)
         : false;
 
-    const spawnZ = -Math.max(62, speed * 4.0);
+    // Spawn pickups slightly closer than ObstacleManager.getSpawnZ (-max(72, speed * 4.1))
+    // so any obstacle occupying spawnZ has already been placed before getSafeLanesAtZ runs
+    const spawnZ = -Math.max(60, speed * 3.65);
 
     // Periodic coin lines
     this.distanceSinceCoinWave += speed * dt;
@@ -361,19 +363,22 @@ export class PickupManager {
       }
     }
 
-    // Move, animate, collect, and recycle
+    // Move, animate, collect (swept Z prevents tunneling on high speed/frame drops), and recycle
     for (let i = this.activeItems.length - 1; i >= 0; i--) {
       const item = this.activeItems[i];
+      const prevZ = item.group.position.z;
       item.group.position.z += speed * dt;
       item.group.rotation.y += dt * (item.kind === 'coin' ? 3.2 : 2.2);
       item.group.position.y =
         item.baseY + Math.sin(this.elapsed * 4.5 + item.phase) * 0.14;
 
       const p = item.group.position;
-      if (!item.collected && Math.abs(p.z) < 1.35) {
-        const r = item.kind === 'coin' ? 0.55 : 0.72;
-        this._tempMin.set(p.x - r, p.y - r, p.z - r);
-        this._tempMax.set(p.x + r, p.y + r, p.z + r);
+      const r = item.kind === 'coin' ? 0.55 : 0.72;
+      const sweptMinZ = Math.min(prevZ, p.z) - r;
+      const sweptMaxZ = Math.max(prevZ, p.z) + r;
+      if (!item.collected && sweptMaxZ >= -0.65 && sweptMinZ <= 0.65) {
+        this._tempMin.set(p.x - r, p.y - r, sweptMinZ);
+        this._tempMax.set(p.x + r, p.y + r, sweptMaxZ);
         this._tempBox.set(this._tempMin, this._tempMax);
 
         if (playerBox.intersectsBox(this._tempBox)) {

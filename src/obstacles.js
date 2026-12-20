@@ -888,6 +888,7 @@ export class ObstacleManager {
       this.routeRemainingEvents -= 1;
       if (this.routeRemainingEvents === 0) {
         this.activeRoute = null;
+        this.distanceSinceBranch = 0;
       }
       const routeCandidates = this._filterFairCandidates(routePool);
       return this._pickWeightedType(routeCandidates, distance, difficulty);
@@ -1044,7 +1045,7 @@ export class ObstacleManager {
       this.shared.dangerGlowMat
     );
     pad.rotation.x = -Math.PI / 2;
-    pad.position.set(laneX, 0.025, zOffset);
+    pad.position.set(laneX, 0.026, zOffset);
     pad.scale.y = lengthScale;
     group.add(pad);
     return pad;
@@ -1053,7 +1054,7 @@ export class ObstacleManager {
   _addSafeIndicator(group, laneX, mat = this.shared.safePathMat) {
     const strip = new THREE.Mesh(this.shared.safeStripGeo, mat);
     strip.rotation.x = -Math.PI / 2;
-    strip.position.set(laneX, 0.025, 0);
+    strip.position.set(laneX, 0.028, 0);
     group.add(strip);
   }
 
@@ -1061,7 +1062,7 @@ export class ObstacleManager {
     // Ground-flush timber & amber-wash threshold cue (no floating mid-air cones)
     const wash = new THREE.Mesh(this.shared.chevronGeo, this.shared.safePathMat);
     wash.rotation.x = -Math.PI / 2;
-    wash.position.set(0, 0.03, 0.45);
+    wash.position.set(0, 0.032, 0.45);
     group.add(wash);
     for (const side of [-0.72, 0.72]) {
       const curbStud = new THREE.Mesh(this.shared.rubbleGeo, this.shared.rustedIronMat);
@@ -1217,10 +1218,16 @@ export class ObstacleManager {
         const bar = new THREE.Mesh(this.shared.shadowBeamGeo, this.shared.woodMat);
         bar.castShadow = true;
         beamGroup.add(bar);
-        // Rusted iron strap rails across the timber gate beam
+        // Rusted iron strap rails & vertical hangers anchoring beam to overhead gantry
         const rail = new THREE.Mesh(this.shared.gateRailGeo, this.shared.rustedIronMat);
         rail.position.set(0, -0.36, 0);
         beamGroup.add(rail);
+        for (const hSide of [-0.68, 0.68]) {
+          const hanger = new THREE.Mesh(this.shared.beamClampGeo, this.shared.rustedIronMat);
+          hanger.scale.set(0.7, 1.35, 0.7);
+          hanger.position.set(hSide, 0.46, 0);
+          beamGroup.add(hanger);
+        }
         for (let sp = -0.65; sp <= 0.65; sp += 0.32) {
           const spike = new THREE.Mesh(this.shared.floorSpikeGeo, this.shared.rustedIronMat);
           spike.rotation.x = Math.PI;
@@ -1241,6 +1248,9 @@ export class ObstacleManager {
         slots.push(slot);
         boxes.push({ x: 0, halfW: 0.92, minY: 1.12, maxY: 2.7, halfD: 0.28 });
       }
+      const topBar = new THREE.Mesh(this.shared.chainBeamGeo, this.shared.rustedIronMat);
+      topBar.position.set(0, 2.78, 0);
+      group.add(topBar);
       for (const side of [-1, 1]) {
         const post = new THREE.Mesh(this.shared.shadowPostGeo, this.shared.stoneMat);
         post.position.set(side * 3.85, 1.4, 0);
@@ -2051,6 +2061,7 @@ export class ObstacleManager {
         pivot,
         lanternPivot,
         bulb,
+        baseLanternRz: 0.94,
         phase: Math.random() * Math.PI * 2,
       });
       boxes.push({ x: 0, halfW: 0.84, minY: 0, maxY: 1.88, halfD: 0.36 });
@@ -2160,6 +2171,9 @@ export class ObstacleManager {
         trunk.position.set(side * 3.85, 1.85, 0);
         group.add(trunk);
       }
+      const canopySpan = new THREE.Mesh(this.shared.chainBeamGeo, this.shared.barkMat);
+      canopySpan.position.set(0, 2.86, 0);
+      group.add(canopySpan);
 
       for (let s = 0; s < 3; s++) {
         const slot = new THREE.Group();
@@ -2172,6 +2186,14 @@ export class ObstacleManager {
         mainLimb.rotation.z = Math.PI / 2 + (s % 2 === 0 ? 0.08 : -0.08);
         mainLimb.castShadow = true;
         bough.add(mainLimb);
+
+        for (const kSide of [-0.62, 0.62]) {
+          const anchorLimb = new THREE.Mesh(this.shared.treeBranchGeo, this.shared.barkMat);
+          anchorLimb.scale.set(1.05, 0.72, 1.05);
+          anchorLimb.position.set(kSide, 0.44, 0);
+          anchorLimb.rotation.z = kSide * -0.22;
+          bough.add(anchorLimb);
+        }
 
         const mossList = [];
         const twigList = [];
@@ -2358,6 +2380,9 @@ export class ObstacleManager {
       lampAnim.curbBase.position.x = side * 3.65;
       lampAnim.pivot.position.set(side * 3.65, 0.35, 0);
       lampAnim.pivot.rotation.z = side * 0.94;
+      lampAnim.baseLanternRz = -side * 0.94;
+      lampAnim.lanternPivot.position.set(-side * 0.16, 2.38, 0);
+      lampAnim.lanternPivot.rotation.z = lampAnim.baseLanternRz;
     } else if (type === 'falling_pillar' || type === 'rolling_stone') {
       const { blocked, safe } = this._pickBlockedLanes(1);
       nextSafeLanes = safe;
@@ -2628,8 +2653,9 @@ export class ObstacleManager {
         part.mesh.scale.setScalar(pulse > 0.25 ? pulse : 0.15);
       } else if (part.kind === 'lamp_control') {
         if (part.lanternPivot) {
+          const baseRz = part.baseLanternRz ?? -0.94;
           part.lanternPivot.rotation.z =
-            0.72 + Math.sin(this.elapsed * 3.1 + part.phase) * 0.09;
+            baseRz + Math.sin(this.elapsed * 3.1 + part.phase) * 0.09;
           part.lanternPivot.rotation.x =
             Math.cos(this.elapsed * 2.4 + part.phase) * 0.06;
         }
@@ -2716,7 +2742,7 @@ export class ObstacleManager {
         const evZ = ev.group.position.z;
         for (const box of ev.boxes) {
           const boxCenterZ = box.followMesh ? evZ + box.followMesh.position.z : evZ;
-          if (Math.abs(boxCenterZ - zPos) > Math.max(4.5, box.halfD + 4.0)) continue;
+          if (Math.abs(boxCenterZ - zPos) > Math.max(6.0, box.halfD + 5.2)) continue;
           if (Math.abs(lx - box.x) <= box.halfW + 0.25) {
             blocked = true;
             break;
@@ -2772,7 +2798,9 @@ export class ObstacleManager {
     const difficulty = this.getDifficulty(totalDistance, speed, effectiveTime);
 
     this.distanceSinceLastSpawn += speed * dt;
-    this.distanceSinceBranch += speed * dt;
+    if (!this.activeRoute) {
+      this.distanceSinceBranch += speed * dt;
+    }
 
     if (
       this.activeEvents.length < 2 &&
@@ -2799,7 +2827,7 @@ export class ObstacleManager {
         ) {
           nextType = 'branching_route';
           this.distanceSinceBranch = 0;
-          this.nextBranchDistance = 95;
+          this.nextBranchDistance = 120;
         } else {
           const planned = this._planNextEvent(
             totalDistance,
@@ -2859,6 +2887,7 @@ export class ObstacleManager {
         const chosenId = routeIds[playerLaneIndex] || 'center';
         this.activeRoute = chosenId;
         this.routeRemainingEvents = 3;
+        this.distanceSinceBranch = 0;
         this.onRouteSelect(chosenId, ROUTE_CONFIGS[chosenId].label);
       }
 
