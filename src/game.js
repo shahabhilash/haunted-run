@@ -960,7 +960,8 @@ export class Game {
       (z) => {
         if (this.enemies.hasEnemyNearZ(z, 8)) return [];
         return this.obstacles.getSafeLanesAtZ(z);
-      }
+      },
+      this.shieldTimer > 0
     );
 
     this.projectiles.update(

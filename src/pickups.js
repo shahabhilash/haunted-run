@@ -35,7 +35,9 @@ export class PickupManager {
     this.distanceSinceAmmo = 0;
     this.nextAmmoDist = 22;
     this.distanceSincePowerUp = 0;
-    this.nextPowerUpDist = 48;
+    this.nextPowerUpDist = 75;
+    this.distanceSinceShield = 0;
+    this.nextShieldDist = 280 + Math.random() * 140;
 
     this._tempBox = new THREE.Box3();
     this._tempMin = new THREE.Vector3();
@@ -67,12 +69,12 @@ export class PickupManager {
       shieldRingGeo: this._track(new THREE.TorusGeometry(0.52, 0.045, 8, 18)),
       shieldMat: this._track(
         new THREE.MeshStandardMaterial({
-          color: 0x6ce8ff,
-          emissive: 0x1e9eff,
-          emissiveIntensity: 1.9,
+          color: 0x9ad8e8,
+          emissive: 0x2c6e85,
+          emissiveIntensity: 1.35,
           transparent: true,
-          opacity: 0.88,
-          roughness: 0.2,
+          opacity: 0.85,
+          roughness: 0.25,
         })
       ),
 
@@ -202,8 +204,9 @@ export class PickupManager {
    * @param {boolean} isPlaying
    * @param {THREE.Box3} playerBox
    * @param {(z: number) => number[]} [getSafeLanesAtZ]
+   * @param {boolean} [hasActiveShield]
    */
-  update(dt, speed, isPlaying, playerBox, getSafeLanesAtZ = null) {
+  update(dt, speed, isPlaying, playerBox, getSafeLanesAtZ = null, hasActiveShield = false) {
     this.elapsed += dt;
     if (!isPlaying || speed <= 0) return;
 
@@ -249,11 +252,11 @@ export class PickupManager {
       }
     }
 
-    // Periodic power-ups (Shield or Speed Boost)
+    // Periodic Speed Boost power-ups
     this.distanceSincePowerUp += speed * dt;
     if (this.distanceSincePowerUp >= this.nextPowerUpDist) {
       this.distanceSincePowerUp = 0;
-      this.nextPowerUpDist = 42 + Math.random() * 24;
+      this.nextPowerUpDist = 75 + Math.random() * 40;
 
       const powerZ = spawnZ - 3;
       const safeLanes = (getSafeLanesAtZ ? getSafeLanesAtZ(powerZ) : [0, 1, 2]).filter(
@@ -262,8 +265,29 @@ export class PickupManager {
       if (safeLanes.length > 0) {
         const chosenLane =
           safeLanes[Math.floor(Math.random() * safeLanes.length)];
-        const kind = Math.random() < 0.5 ? 'shield' : 'boost';
-        this._spawnPowerUp(kind, chosenLane, powerZ);
+        this._spawnPowerUp('boost', chosenLane, powerZ);
+      }
+    }
+
+    // Rare Safety Ball (Shield) collectible: high distance interval and suppressed while already active
+    this.distanceSinceShield += speed * dt;
+    if (this.distanceSinceShield >= this.nextShieldDist) {
+      const shieldAlreadyOut =
+        hasActiveShield || this.activeItems.some((item) => item.kind === 'shield');
+      const shieldZ = spawnZ - 4.5;
+      const safeLanes = shieldAlreadyOut
+        ? []
+        : (getSafeLanesAtZ ? getSafeLanesAtZ(shieldZ) : [0, 1, 2]).filter(
+            (laneIdx) => !this._hasItemNear(CONFIG.LANES[laneIdx], shieldZ, 2.8)
+          );
+      if (safeLanes.length > 0) {
+        const chosenLane =
+          safeLanes[Math.floor(Math.random() * safeLanes.length)];
+        this._spawnPowerUp('shield', chosenLane, shieldZ);
+        this.distanceSinceShield = 0;
+        this.nextShieldDist = 340 + Math.random() * 200;
+      } else {
+        this.distanceSinceShield = this.nextShieldDist - 35;
       }
     }
 
@@ -314,7 +338,9 @@ export class PickupManager {
     this.distanceSinceAmmo = 0;
     this.nextAmmoDist = 22;
     this.distanceSincePowerUp = 0;
-    this.nextPowerUpDist = 42;
+    this.nextPowerUpDist = 75;
+    this.distanceSinceShield = 0;
+    this.nextShieldDist = 280 + Math.random() * 140;
   }
 
   dispose() {
