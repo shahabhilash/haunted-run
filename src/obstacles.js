@@ -400,101 +400,97 @@ export class ObstacleManager {
     const vehicleTex = this._track(createRustedVehicleTexture());
 
     this.shared = {
-      // Warning & Path Indicators
+      // Subdued Atmospheric Warning & Route Guides
       dangerGlowMat: this._track(
         new THREE.MeshBasicMaterial({
-          color: 0xff2b3d,
+          color: 0x9e151d,
           transparent: true,
-          opacity: 0.56,
+          opacity: 0.34,
           side: THREE.DoubleSide,
         })
       ),
       safePathMat: this._track(
         new THREE.MeshBasicMaterial({
-          color: 0xffb84d,
+          color: 0xb8762c,
           transparent: true,
-          opacity: 0.78,
+          opacity: 0.44,
           side: THREE.DoubleSide,
         })
       ),
       routeLeftMat: this._track(
         new THREE.MeshBasicMaterial({
-          color: 0x4de8ff,
+          color: 0x5b7c87,
           transparent: true,
-          opacity: 0.8,
+          opacity: 0.48,
           side: THREE.DoubleSide,
         })
       ),
       routeCenterMat: this._track(
         new THREE.MeshBasicMaterial({
-          color: 0xffb84d,
+          color: 0x9c6b30,
           transparent: true,
-          opacity: 0.8,
+          opacity: 0.48,
           side: THREE.DoubleSide,
         })
       ),
       routeRightMat: this._track(
         new THREE.MeshBasicMaterial({
-          color: 0xff455a,
+          color: 0x82242d,
           transparent: true,
-          opacity: 0.8,
+          opacity: 0.48,
           side: THREE.DoubleSide,
         })
       ),
       warningPadGeo: this._track(new THREE.PlaneGeometry(1.75, 3.0)),
       safeStripGeo: this._track(new THREE.PlaneGeometry(1.2, 4.8)),
-      chevronGeo: this._track(new THREE.ConeGeometry(0.3, 0.52, 3)),
+      chevronGeo: this._track(new THREE.ConeGeometry(0.28, 0.46, 3)),
 
       // Realistic Horror Surface Materials
       stoneMat: this._track(
         new THREE.MeshStandardMaterial({
-          color: 0x464c5a,
+          color: 0x424753,
           map: stoneTex,
           bumpMap: stoneBump,
-          bumpScale: 0.04,
-          roughness: 0.92,
+          bumpScale: 0.045,
+          roughness: 0.94,
         })
       ),
       crackedStoneMat: this._track(
         new THREE.MeshStandardMaterial({
-          color: 0x4b383d,
+          color: 0x3b3134,
           map: stoneTex,
           bumpMap: stoneBump,
-          bumpScale: 0.05,
-          emissive: 0x320911,
-          emissiveIntensity: 0.35,
-          roughness: 0.88,
+          bumpScale: 0.055,
+          roughness: 0.92,
         })
       ),
       woodMat: this._track(
         new THREE.MeshStandardMaterial({
-          color: 0x4e3729,
+          color: 0x483225,
           map: woodTex,
           bumpMap: woodTex,
-          bumpScale: 0.03,
-          roughness: 0.94,
+          bumpScale: 0.035,
+          roughness: 0.95,
         })
       ),
       ironMat: this._track(
         new THREE.MeshStandardMaterial({
-          color: 0x2b2f38,
+          color: 0x262930,
           map: rustTex,
           bumpMap: stoneBump,
-          bumpScale: 0.02,
-          roughness: 0.54,
+          bumpScale: 0.025,
+          roughness: 0.56,
           metalness: 0.72,
         })
       ),
       rustedIronMat: this._track(
         new THREE.MeshStandardMaterial({
-          color: 0x522e26,
+          color: 0x4d2a20,
           map: rustTex,
           bumpMap: stoneBump,
-          bumpScale: 0.035,
-          emissive: 0x160504,
-          emissiveIntensity: 0.25,
-          roughness: 0.72,
-          metalness: 0.58,
+          bumpScale: 0.04,
+          roughness: 0.78,
+          metalness: 0.55,
         })
       ),
       barkMat: this._track(
@@ -561,24 +557,28 @@ export class ObstacleManager {
       ),
       crystalMat: this._track(
         new THREE.MeshStandardMaterial({
-          color: 0x70e8ff,
-          emissive: 0x1ea6ff,
-          emissiveIntensity: 1.7,
-          roughness: 0.25,
+          color: 0x252d36,
+          map: stoneTex,
+          bumpMap: stoneBump,
+          bumpScale: 0.045,
+          emissive: 0x09131c,
+          emissiveIntensity: 0.16,
+          roughness: 0.36,
+          metalness: 0.35,
         })
       ),
       fireMat: this._track(
         new THREE.MeshStandardMaterial({
-          color: 0xff5a20,
-          emissive: 0xff2412,
-          emissiveIntensity: 2.4,
+          color: 0xb82b0c,
+          emissive: 0x9e1c06,
+          emissiveIntensity: 1.65,
           transparent: true,
-          opacity: 0.9,
-          roughness: 0.25,
+          opacity: 0.86,
+          roughness: 0.4,
         })
       ),
       fireCoreMat: this._track(
-        new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.9 })
+        new THREE.MeshBasicMaterial({ color: 0xe88d32, transparent: true, opacity: 0.84 })
       ),
       chasmMat: this._track(
         new THREE.MeshBasicMaterial({ color: 0x030408, side: THREE.DoubleSide })
@@ -627,8 +627,9 @@ export class ObstacleManager {
       chainRingGeo: this._track(new THREE.TorusGeometry(0.08, 0.02, 5, 8)),
       censerGeo: this._track(new THREE.OctahedronGeometry(0.32, 0)),
       gatePillarGeo: this._track(new THREE.BoxGeometry(0.45, 4.6, 0.84)),
-      passageWallGeo: this._track(new THREE.BoxGeometry(1.9, 3.6, 3.4)),
-      crystalSpireGeo: this._track(new THREE.ConeGeometry(0.42, 1.85, 5)),
+      passageWallGeo: this._track(new THREE.BoxGeometry(1.78, 3.45, 3.25)),
+      passageCorniceGeo: this._track(new THREE.BoxGeometry(1.94, 0.28, 3.42)),
+      crystalSpireGeo: this._track(new THREE.ConeGeometry(0.38, 1.82, 5)),
       platformGeo: this._track(new THREE.BoxGeometry(1.95, 0.3, 2.4)),
       woodPlankGeo: this._track(new THREE.BoxGeometry(1.85, 0.14, 0.45)),
       routePillarGeo: this._track(new THREE.CylinderGeometry(0.14, 0.18, 4.0, 6)),
@@ -833,11 +834,20 @@ export class ObstacleManager {
       for (const s of [-1, 1]) {
         const pillar = new THREE.Mesh(this.shared.routePillarGeo, this.shared.stoneMat);
         pillar.position.set(lx + s * 0.96, 2.0, 0);
+        pillar.castShadow = true;
         group.add(pillar);
+        const cap = new THREE.Mesh(this.shared.pillarCapGeo, this.shared.crackedStoneMat);
+        cap.scale.set(0.42, 0.8, 0.42);
+        cap.position.set(lx + s * 0.96, 3.92, 0);
+        group.add(cap);
       }
 
+      const stoneHeader = new THREE.Mesh(this.shared.routeArchGeo, this.shared.crackedStoneMat);
+      stoneHeader.position.set(lx, 4.18, 0);
+      group.add(stoneHeader);
       const arch = new THREE.Mesh(this.shared.routeArchGeo, mat);
-      arch.position.set(lx, 4.05, 0);
+      arch.scale.set(0.92, 0.45, 0.95);
+      arch.position.set(lx, 3.94, 0);
       group.add(arch);
     }
 
@@ -877,18 +887,29 @@ export class ObstacleManager {
         brazier.position.set(0, 0.2, 0);
         brazier.castShadow = true;
         slot.add(brazier);
+        const charBed = new THREE.Mesh(this.shared.statuePlinthGeo, this.shared.barkMat);
+        charBed.scale.set(0.75, 0.22, 0.65);
+        charBed.position.set(0, 0.35, 0);
+        slot.add(charBed);
         for (let leg = -1; leg <= 1; leg += 2) {
           const post = new THREE.Mesh(this.shared.gatePicketGeo, this.shared.ironMat);
           post.rotation.x = Math.PI;
           post.position.set(leg * 0.48, 0.12, 0);
           slot.add(post);
+          const rib = new THREE.Mesh(this.shared.gateBarGeo, this.shared.ironMat);
+          rib.scale.set(0.7, 0.26, 0.7);
+          rib.position.set(leg * 0.42, 0.62, 0.26);
+          rib.rotation.z = leg * 0.15;
+          slot.add(rib);
         }
         for (let f = -1; f <= 1; f++) {
           const flame = new THREE.Mesh(
             this.shared.flameConeGeo,
             f === 0 ? this.shared.fireCoreMat : this.shared.fireMat
           );
-          flame.position.set(f * 0.42, 1.32, 0);
+          flame.scale.set(f === 0 ? 0.92 : 0.76, f === 0 ? 0.98 : 0.82, 0.85);
+          flame.position.set(f * 0.38, 1.24, (f % 2) * 0.08);
+          flame.rotation.z = f * -0.08;
           slot.add(flame);
           animParts.push({ kind: 'flame', mesh: flame, phase: s + f });
         }
@@ -1035,6 +1056,14 @@ export class ObstacleManager {
       for (const lx of CONFIG.LANES) {
         this._addWarningPad(group, lx, 1.75, 0.5);
       }
+      for (const bSide of [-3.82, 3.82]) {
+        for (const zSide of [-0.95, 0.95]) {
+          const stub = new THREE.Mesh(this.shared.fencePostGeo, this.shared.crackedStoneMat);
+          stub.scale.set(1.3, 0.55, 1.3);
+          stub.position.set(bSide, 0.36, zSide);
+          group.add(stub);
+        }
+      }
       boxes.push({ x: 0, halfW: 3.85, minY: -0.2, maxY: 0.22, halfD: 0.74 });
     } else if (type === 'falling_tree') {
       // Dead twisted tree with gnarled roots, crooked limbs & hanging moss
@@ -1145,13 +1174,25 @@ export class ObstacleManager {
       for (let s = 0; s < 2; s++) {
         const slot = new THREE.Group();
         this._addWarningPad(slot, 0, 0, 1.1);
+        const slabGroup = new THREE.Group();
+        slabGroup.position.set(0, 4.4, 0);
         const slab = new THREE.Mesh(this.shared.tunnelSlabGeo, this.shared.crackedStoneMat);
-        slab.position.set(0, 4.4, 0);
         slab.castShadow = true;
-        slot.add(slab);
+        slabGroup.add(slab);
+        for (const ry of [-0.65, 0.65]) {
+          const ironStrap = new THREE.Mesh(this.shared.gateRailGeo, this.shared.rustedIronMat);
+          ironStrap.scale.set(1.04, 1.2, 8.6);
+          ironStrap.position.set(0, ry, 0);
+          slabGroup.add(ironStrap);
+        }
+        const ringHandle = new THREE.Mesh(this.shared.chainRingGeo, this.shared.ironMat);
+        ringHandle.scale.set(1.8, 1.8, 1.8);
+        ringHandle.position.set(0, -0.85, 0.6);
+        slabGroup.add(ringHandle);
+        slot.add(slabGroup);
         group.add(slot);
         slots.push(slot);
-        animParts.push({ kind: 'slam_slab', mesh: slab, progress: 0 });
+        animParts.push({ kind: 'slam_slab', mesh: slabGroup, progress: 0 });
         boxes.push({ x: 0, halfW: 0.9, minY: 0, maxY: 2.72, halfD: 0.57 });
       }
     } else if (type === 'iron_spikes') {
@@ -1300,23 +1341,52 @@ export class ObstacleManager {
         const slot = new THREE.Group();
         this._addWarningPad(slot, 0, 0, 1.5);
         const wall = new THREE.Mesh(this.shared.passageWallGeo, this.shared.stoneMat);
-        wall.position.set(0, 1.8, 0);
+        wall.position.set(0, 1.72, 0);
         wall.castShadow = true;
         slot.add(wall);
+        const cornice = new THREE.Mesh(this.shared.passageCorniceGeo, this.shared.crackedStoneMat);
+        cornice.position.set(0, 3.48, 0);
+        slot.add(cornice);
+        for (const pSide of [-0.72, 0.72]) {
+          const pilaster = new THREE.Mesh(this.shared.gatePillarGeo, this.shared.crackedStoneMat);
+          pilaster.scale.set(0.75, 0.76, 0.45);
+          pilaster.position.set(pSide, 1.75, 1.58);
+          slot.add(pilaster);
+        }
+        // Recessed crypt iron grate bars & rubble along base
+        for (let gb = -0.36; gb <= 0.36; gb += 0.24) {
+          const bar = new THREE.Mesh(this.shared.gateBarGeo, this.shared.rustedIronMat);
+          bar.scale.y = 0.55;
+          bar.position.set(gb, 1.45, 1.66);
+          slot.add(bar);
+        }
+        for (let r = -1; r <= 1; r++) {
+          const rock = new THREE.Mesh(this.shared.rubbleGeo, this.shared.crackedStoneMat);
+          rock.position.set(r * 0.55, 0.14, 1.72);
+          slot.add(rock);
+        }
         group.add(slot);
         slots.push(slot);
         boxes.push({ x: 0, halfW: 0.92, minY: 0, maxY: 3.55, halfD: 1.65 });
       }
     } else if (type === 'underground_crystal') {
+      // Jagged dark obsidian cavern stalagmites erupting from fractured cave stone
       severity = 0.36;
       for (let s = 0; s < 2; s++) {
         const slot = new THREE.Group();
         this._addWarningPad(slot, 0, 0, 0.95);
         for (let c = -1; c <= 1; c++) {
           const spire = new THREE.Mesh(this.shared.crystalSpireGeo, this.shared.crystalMat);
-          spire.position.set(c * 0.45, 0.85, (c % 2) * 0.22);
+          spire.position.set(c * 0.42, 0.85, (c % 2) * 0.2);
           spire.rotation.z = c * 0.18;
+          spire.castShadow = true;
           slot.add(spire);
+        }
+        for (let r = -1; r <= 1; r++) {
+          const rock = new THREE.Mesh(this.shared.rubbleGeo, this.shared.crackedStoneMat);
+          rock.scale.setScalar(1.3);
+          rock.position.set(r * 0.44, 0.14, (r % 2 === 0 ? 1 : -1) * 0.24);
+          slot.add(rock);
         }
         group.add(slot);
         slots.push(slot);
@@ -1430,9 +1500,17 @@ export class ObstacleManager {
         for (let p = -1; p <= 1; p += 2) {
           const plank = new THREE.Mesh(this.shared.woodPlankGeo, this.shared.woodMat);
           plank.position.set(lx, 0.06, p * 0.55);
+          plank.castShadow = true;
           group.add(plank);
           animParts.push({ kind: 'drop_plank', mesh: plank, dir: p, progress: 0 });
         }
+      }
+      for (const side of [-3.82, 3.82]) {
+        const post = new THREE.Mesh(this.shared.fencePostGeo, this.shared.woodMat);
+        post.scale.y = 0.72;
+        post.position.set(side, 0.5, 0);
+        post.rotation.z = side < 0 ? 0.12 : -0.14;
+        group.add(post);
       }
       boxes.push({ x: 0, halfW: 3.85, minY: -0.2, maxY: 0.22, halfD: 0.75 });
     } else if (type === 'abandoned_vehicle') {
