@@ -417,6 +417,56 @@ const EVENT_LABELS = {
   branching_route: 'Split Path Ahead — Choose Left, Center, or Right Route!',
 };
 
+// Distance/time progression metadata for smooth hazard unlocking & weighted frequency scaling
+const OBSTACLE_PROGRESSION = {
+  fire_wall: { minDist: 0, minTime: 0, earlyW: 1.35, lateW: 0.65, posture: 'dodge' },
+  broken_cart: { minDist: 0, minTime: 0, earlyW: 1.35, lateW: 0.65, posture: 'dodge' },
+  spiked_barricade: { minDist: 0, minTime: 0, earlyW: 1.25, lateW: 0.7, posture: 'dodge' },
+  shadow_barrier: { minDist: 0, minTime: 0, earlyW: 1.15, lateW: 0.75, posture: 'slide' },
+  broken_bridge: { minDist: 0, minTime: 0, earlyW: 1.05, lateW: 0.75, posture: 'jump' },
+
+  hanging_branches: { minDist: 160, minTime: 16, earlyW: 0.85, lateW: 0.9, posture: 'slide' },
+  damaged_lamp: { minDist: 180, minTime: 18, earlyW: 0.9, lateW: 0.8, posture: 'dodge' },
+  abandoned_vehicle: { minDist: 220, minTime: 22, earlyW: 0.95, lateW: 0.95, posture: 'dodge' },
+  falling_tree: { minDist: 260, minTime: 26, earlyW: 0.9, lateW: 1.05, posture: 'dodge' },
+  iron_spikes: { minDist: 300, minTime: 28, earlyW: 0.85, lateW: 1.05, posture: 'jump' },
+  cursed_statue: { minDist: 350, minTime: 30, earlyW: 0.8, lateW: 1.15, posture: 'dodge' },
+  rolling_stone: { minDist: 380, minTime: 32, earlyW: 0.85, lateW: 1.3, posture: 'dodge' },
+
+  wrecked_carriage: { minDist: 450, minTime: 34, earlyW: 0.8, lateW: 1.1, posture: 'dodge' },
+  swinging_lanterns: { minDist: 500, minTime: 38, earlyW: 0.75, lateW: 1.25, posture: 'slide' },
+  cracked_road: { minDist: 540, minTime: 40, earlyW: 0.75, lateW: 1.1, posture: 'dodge' },
+  falling_pillar: { minDist: 560, minTime: 42, earlyW: 0.75, lateW: 1.35, posture: 'dodge' },
+  hanging_chains: { minDist: 640, minTime: 48, earlyW: 0.75, lateW: 1.25, posture: 'slide' },
+  falling_wood_bridge: { minDist: 700, minTime: 52, earlyW: 0.7, lateW: 1.2, posture: 'jump' },
+
+  underground_crystal: { minDist: 760, minTime: 56, earlyW: 0.7, lateW: 1.2, posture: 'dodge' },
+  broken_stairs: { minDist: 820, minTime: 60, earlyW: 0.7, lateW: 1.25, posture: 'dodge' },
+  fallen_structure: { minDist: 880, minTime: 64, earlyW: 0.65, lateW: 1.35, posture: 'dodge' },
+  collapsing_platform: { minDist: 940, minTime: 68, earlyW: 0.65, lateW: 1.35, posture: 'dodge' },
+  suspended_beam: { minDist: 1000, minTime: 72, earlyW: 0.65, lateW: 1.4, posture: 'slide' },
+  collapsing_tunnel: { minDist: 1060, minTime: 75, earlyW: 0.6, lateW: 1.45, posture: 'dodge' },
+
+  ancient_gate: { minDist: 1180, minTime: 84, earlyW: 0.6, lateW: 1.5, posture: 'dodge' },
+  narrow_passage: { minDist: 1280, minTime: 90, earlyW: 0.6, lateW: 1.5, posture: 'dodge' },
+};
+
+// Curated multi-step obstacle sequences unlocked gradually with distance (all transitions remain solvable)
+const OBSTACLE_COMBO_PATTERNS = [
+  { minDist: 220, steps: ['fire_wall', 'shadow_barrier'] },
+  { minDist: 250, steps: ['broken_bridge', 'spiked_barricade'] },
+  { minDist: 290, steps: ['shadow_barrier', 'broken_bridge'] },
+  { minDist: 330, steps: ['broken_cart', 'hanging_branches'] },
+  { minDist: 520, steps: ['falling_tree', 'swinging_lanterns'] },
+  { minDist: 560, steps: ['rolling_stone', 'hanging_chains'] },
+  { minDist: 600, steps: ['broken_bridge', 'cursed_statue'] },
+  { minDist: 660, steps: ['wrecked_carriage', 'falling_pillar'] },
+  { minDist: 920, steps: ['cursed_statue', 'swinging_lanterns', 'falling_wood_bridge'] },
+  { minDist: 1020, steps: ['iron_spikes', 'suspended_beam', 'fallen_structure'] },
+  { minDist: 1120, steps: ['collapsing_platform', 'hanging_chains', 'ancient_gate'] },
+  { minDist: 1280, steps: ['narrow_passage', 'shadow_barrier', 'broken_bridge'] },
+];
+
 /**
  * Pooled Obstacle, Broken-Path, Branching-Route & ScenarioManager System.
  * Collision volumes match visible solid geometry with zero invisible hits.
@@ -459,6 +509,8 @@ export class ObstacleManager {
     this.lastPosture = 'any';
     this.lastEventType = null;
     this.lastSafeLanes = [0, 1, 2];
+    this.pendingComboQueue = [];
+    this.comboCooldown = 0;
     this.dodgedCount = 0;
 
     // Reusable Box3 for allocation-free collision tests
@@ -771,80 +823,84 @@ export class ObstacleManager {
     this.poolByType.get('branching_route').push(this._createBranchingRouteTemplate());
   }
 
+  _smoothstep(edge0, edge1, x) {
+    const t = THREE.MathUtils.clamp((x - edge0) / (edge1 - edge0), 0, 1);
+    return t * t * (3 - 2 * t);
+  }
+
   getDifficulty(distance, speed, elapsedTime = null) {
     const t = elapsedTime !== null ? elapsedTime : distance / 13.5;
-    const timeFactor = THREE.MathUtils.clamp(t / 120, 0, 1);
+    const distFactor = this._smoothstep(0, 2200, distance);
+    const timeFactor = this._smoothstep(0, 125, t);
     const speedFactor = THREE.MathUtils.clamp(
       (speed - CONFIG.RUN_SPEED) / (CONFIG.MAX_RUN_SPEED - CONFIG.RUN_SPEED),
       0,
       1
     );
-    return THREE.MathUtils.clamp(timeFactor * 0.65 + speedFactor * 0.35, 0, 1);
+    return THREE.MathUtils.clamp(
+      distFactor * 0.45 + timeFactor * 0.35 + speedFactor * 0.2,
+      0,
+      1
+    );
+  }
+
+  _filterFairCandidates(pool) {
+    const candidates = pool.filter((type) => {
+      if (pool.length > 1 && type === this.lastEventType) return false;
+      const posture = OBSTACLE_PROGRESSION[type]?.posture || 'dodge';
+      if (this.lastPosture === 'jump' && posture === 'jump') return false;
+      if (this.lastPosture === 'slide' && posture === 'slide') return false;
+      return true;
+    });
+    return candidates.length > 0 ? candidates : pool;
+  }
+
+  _pickWeightedType(candidates, distance, difficulty) {
+    let totalWeight = 0;
+    const weights = candidates.map((type) => {
+      const meta = OBSTACLE_PROGRESSION[type];
+      if (!meta) return 1;
+      const base = THREE.MathUtils.lerp(meta.earlyW, meta.lateW, difficulty);
+      // Newly unlocked hazards ramp in gently over the next 160m so difficulty rises without sudden spikes
+      const rampIn =
+        meta.minDist > 0
+          ? 0.3 + 0.7 * this._smoothstep(0, 160, distance - meta.minDist)
+          : 1;
+      const w = Math.max(0.05, base * rampIn);
+      totalWeight += w;
+      return w;
+    });
+
+    let r = Math.random() * totalWeight;
+    for (let i = 0; i < candidates.length; i++) {
+      r -= weights[i];
+      if (r <= 0) return candidates[i];
+    }
+    return candidates[candidates.length - 1];
   }
 
   _selectNextEventType(distance, difficulty, biomeId = null, elapsedTime = null) {
-    // Active branching route determines obstacle theme for its duration
+    const t = elapsedTime !== null ? elapsedTime : distance / 13.5;
+
+    // Active branching route determines obstacle theme for its duration while respecting posture & repetition fairness
     if (this.activeRoute && this.routeRemainingEvents > 0) {
       const routePool = ROUTE_CONFIGS[this.activeRoute].obstacles;
       this.routeRemainingEvents -= 1;
       if (this.routeRemainingEvents === 0) {
         this.activeRoute = null;
       }
-      return routePool[Math.floor(Math.random() * routePool.length)];
+      const routeCandidates = this._filterFairCandidates(routePool);
+      return this._pickWeightedType(routeCandidates, distance, difficulty);
     }
 
-    const t = elapsedTime !== null ? elapsedTime : distance / 13.5;
-
-    let pool;
-    if (t < 30 && distance < 380) {
-      // 0-30s: Simple, immediately readable obstacles
-      pool = ['fire_wall', 'spiked_barricade', 'shadow_barrier', 'broken_bridge', 'broken_cart'];
-    } else if (t < 60 && distance < 860) {
-      // 30-60s: Moderate lane-switching & agility hazards
-      pool = [
-        'fire_wall',
-        'spiked_barricade',
-        'shadow_barrier',
-        'broken_bridge',
-        'falling_tree',
-        'cursed_statue',
-        'rolling_stone',
-        'iron_spikes',
-        'broken_cart',
-        'abandoned_vehicle',
-        'damaged_lamp',
-        'wrecked_carriage',
-        'swinging_lanterns',
-        'hanging_branches',
-      ];
-    } else if (t < 90 && distance < 1450) {
-      // 60-90s: Falling objects & complex obstacle variety
-      pool = [
-        'fire_wall',
-        'falling_pillar',
-        'shadow_barrier',
-        'spiked_barricade',
-        'broken_bridge',
-        'falling_tree',
-        'cursed_statue',
-        'iron_spikes',
-        'rolling_stone',
-        'hanging_chains',
-        'cracked_road',
-        'collapsing_platform',
-        'falling_wood_bridge',
-        'abandoned_vehicle',
-        'broken_cart',
-        'wrecked_carriage',
-        'damaged_lamp',
-        'fallen_structure',
-        'swinging_lanterns',
-        'hanging_branches',
-        'suspended_beam',
-      ];
-    } else {
-      // 90-120s & 120s+ Extreme Survival: full hazard repertoire
-      pool = OBSTACLE_TYPES;
+    // Gradually expand unlocked obstacle repertoire based on smooth distance & elapsed-time gates
+    let pool = OBSTACLE_TYPES.filter((type) => {
+      const meta = OBSTACLE_PROGRESSION[type];
+      if (!meta) return true;
+      return distance >= meta.minDist && t >= meta.minTime;
+    });
+    if (pool.length === 0) {
+      pool = ['fire_wall', 'broken_cart', 'spiked_barricade', 'shadow_barrier', 'broken_bridge'];
     }
 
     const biome = biomeId
@@ -857,25 +913,85 @@ export class ObstacleManager {
       }
     }
 
-    const candidates = pool.filter((type) => {
-      if (pool.length > 1 && type === this.lastEventType) return false;
-      const isJump =
-        type === 'broken_bridge' ||
-        type === 'iron_spikes' ||
-        type === 'falling_wood_bridge';
-      const isSlide =
-        type === 'shadow_barrier' ||
-        type === 'hanging_chains' ||
-        type === 'swinging_lanterns' ||
-        type === 'hanging_branches' ||
-        type === 'suspended_beam';
-      if (this.lastPosture === 'jump' && isJump) return false;
-      if (this.lastPosture === 'slide' && isSlide) return false;
-      return true;
-    });
+    const chosenList = this._filterFairCandidates(pool);
+    return this._pickWeightedType(chosenList, distance, difficulty);
+  }
 
-    const chosenList = candidates.length > 0 ? candidates : pool;
-    return chosenList[Math.floor(Math.random() * chosenList.length)];
+  _planNextEvent(distance, difficulty, biomeId = null, elapsedTime = null) {
+    if (this.activeRoute && this.routeRemainingEvents > 0) {
+      this.pendingComboQueue.length = 0;
+      return {
+        type: this._selectNextEventType(distance, difficulty, biomeId, elapsedTime),
+        isComboStep: false,
+        isComboEnd: false,
+      };
+    }
+
+    // Continue queued obstacle combination while enforcing posture/repeat safety
+    while (this.pendingComboQueue.length > 0) {
+      const nextStep = this.pendingComboQueue.shift();
+      const posture = OBSTACLE_PROGRESSION[nextStep]?.posture || 'dodge';
+      const conflicts =
+        nextStep === this.lastEventType ||
+        (this.lastPosture === 'jump' && posture === 'jump') ||
+        (this.lastPosture === 'slide' && posture === 'slide');
+      if (!conflicts) {
+        const isComboEnd = this.pendingComboQueue.length === 0;
+        return { type: nextStep, isComboStep: true, isComboEnd };
+      }
+    }
+
+    const t = elapsedTime !== null ? elapsedTime : distance / 13.5;
+    const comboProb = this._smoothstep(220, 1450, distance) * 0.52;
+
+    if (this.comboCooldown <= 0 && Math.random() < comboProb) {
+      const eligibleCombos = OBSTACLE_COMBO_PATTERNS.filter((pattern) => {
+        if (distance < pattern.minDist) return false;
+        const first = pattern.steps[0];
+        if (first === this.lastEventType) return false;
+        const firstPosture = OBSTACLE_PROGRESSION[first]?.posture || 'dodge';
+        if (this.lastPosture === 'jump' && firstPosture === 'jump') return false;
+        if (this.lastPosture === 'slide' && firstPosture === 'slide') return false;
+        return pattern.steps.every((step) => {
+          const meta = OBSTACLE_PROGRESSION[step];
+          return !meta || (distance >= meta.minDist && t >= meta.minTime);
+        });
+      });
+
+      if (eligibleCombos.length > 0) {
+        // Weight slightly toward deeper, higher-tier combos as difficulty grows
+        let total = 0;
+        const weights = eligibleCombos.map((p) => {
+          const tierBias = p.steps.length >= 3 ? 0.5 + difficulty * 1.15 : 1.0 - difficulty * 0.25;
+          const w = Math.max(0.2, tierBias);
+          total += w;
+          return w;
+        });
+        let r = Math.random() * total;
+        let chosen = eligibleCombos[eligibleCombos.length - 1];
+        for (let i = 0; i < eligibleCombos.length; i++) {
+          r -= weights[i];
+          if (r <= 0) {
+            chosen = eligibleCombos[i];
+            break;
+          }
+        }
+
+        for (let i = 1; i < chosen.steps.length; i++) {
+          this.pendingComboQueue.push(chosen.steps[i]);
+        }
+        this.comboCooldown = difficulty > 0.62 ? 1 : 2;
+        return { type: chosen.steps[0], isComboStep: true, isComboEnd: false };
+      }
+    } else if (this.comboCooldown > 0) {
+      this.comboCooldown -= 1;
+    }
+
+    return {
+      type: this._selectNextEventType(distance, difficulty, biomeId, elapsedTime),
+      isComboStep: false,
+      isComboEnd: false,
+    };
   }
 
   _pickBlockedLanes(maxBlocked) {
@@ -2210,7 +2326,8 @@ export class ObstacleManager {
       type === 'broken_cart' ||
       type === 'wrecked_carriage'
     ) {
-      const count = difficulty > 0.32 && Math.random() < 0.55 ? 2 : 1;
+      const twoLaneChance = this._smoothstep(0.14, 0.85, difficulty) * 0.78;
+      const count = Math.random() < twoLaneChance ? 2 : 1;
       const { blocked, safe } = this._pickBlockedLanes(count);
       nextSafeLanes = safe;
       for (let i = 0; i < ev.slots.length; i++) {
@@ -2260,7 +2377,8 @@ export class ObstacleManager {
       type === 'hanging_branches' ||
       type === 'suspended_beam'
     ) {
-      const spanAll = difficulty > 0.25 || Math.random() < 0.7;
+      const spanAllChance = 0.42 + this._smoothstep(0.05, 0.48, difficulty) * 0.58;
+      const spanAll = Math.random() < spanAllChance;
       let lanes;
       if (spanAll) {
         lanes = [0, 1, 2];
@@ -2289,7 +2407,8 @@ export class ObstacleManager {
           ? true
           : Math.random() < 0.5;
       const side = preferLeft ? -1 : 1;
-      const blockedCount = difficulty > 0.45 && Math.random() < 0.5 ? 2 : 1;
+      const twoLaneTreeChance = this._smoothstep(0.22, 0.9, difficulty) * 0.72;
+      const blockedCount = Math.random() < twoLaneTreeChance ? 2 : 1;
       const blocked =
         side < 0
           ? blockedCount === 2
@@ -2671,34 +2790,46 @@ export class ObstacleManager {
         this.distanceSinceLastSpawn = this.nextSpawnDistance - 5;
       } else {
         let nextType;
+        let isComboStep = false;
+        let isComboEnd = false;
         if (
           !this.activeRoute &&
+          this.pendingComboQueue.length === 0 &&
           this.distanceSinceBranch >= this.nextBranchDistance
         ) {
           nextType = 'branching_route';
           this.distanceSinceBranch = 0;
           this.nextBranchDistance = 95;
         } else {
-          nextType = this._selectNextEventType(
+          const planned = this._planNextEvent(
             totalDistance,
             difficulty,
             biomeId,
             effectiveTime
           );
+          nextType = planned.type;
+          isComboStep = planned.isComboStep;
+          isComboEnd = planned.isComboEnd;
         }
 
         this._spawnEvent(nextType, difficulty, speed);
         this.distanceSinceLastSpawn = 0;
 
-        // Progressive time-based reaction window (2.65s -> 1.24s in extreme survival, always fair)
-        const reactionSeconds = THREE.MathUtils.lerp(2.65, 1.24, difficulty);
+        // Progressive time-based reaction window (2.72s -> 1.24s solo; 2.22s -> 1.16s combo links) + combo breather
+        const baseReaction = isComboStep && !isComboEnd
+          ? THREE.MathUtils.lerp(2.22, 1.16, difficulty)
+          : THREE.MathUtils.lerp(2.72, 1.24, difficulty);
+        const breatherSec = isComboEnd ? 0.28 : 0;
+        const reactionSeconds = baseReaction + breatherSec;
         const postureBonus =
           this.lastPosture === 'jump'
-            ? 6.0
+            ? 6.2
             : this.lastPosture === 'slide'
-            ? 5.0
+            ? 5.2
+            : nextType === 'rolling_stone'
+            ? 3.0
             : nextType === 'branching_route'
-            ? 4.0
+            ? 4.5
             : 0;
         this.nextSpawnDistance = Math.max(
           24,
@@ -2806,6 +2937,8 @@ export class ObstacleManager {
     this.lastPosture = 'any';
     this.lastEventType = null;
     this.lastSafeLanes = [0, 1, 2];
+    this.pendingComboQueue = [];
+    this.comboCooldown = 0;
     this.dodgedCount = 0;
   }
 
