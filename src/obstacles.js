@@ -273,7 +273,7 @@ export class ObstacleManager {
       // Geometries matching visual bounds accurately
       fireBaseGeo: this._track(new THREE.BoxGeometry(1.7, 0.24, 0.75)),
       flameConeGeo: this._track(new THREE.ConeGeometry(0.4, 2.35, 5)),
-      pillarColGeo: this._track(new THREE.CylinderGeometry(0.42, 0.48, 3.5, 8)),
+      pillarColGeo: this._track(new THREE.CylinderGeometry(0.38, 0.44, 2.0, 8)),
       shadowPostGeo: this._track(new THREE.CylinderGeometry(0.14, 0.18, 2.8, 6)),
       shadowBeamGeo: this._track(new THREE.BoxGeometry(2.15, 1.25, 0.52)),
       barricadeLogGeo: this._track(new THREE.CylinderGeometry(0.18, 0.2, 1.85, 7)),
@@ -514,7 +514,7 @@ export class ObstacleManager {
         }
         group.add(slot);
         slots.push(slot);
-        boxes.push({ x: 0, halfW: 0.76, minY: 0, maxY: 2.5, halfD: 0.45 });
+        boxes.push({ x: 0, halfW: 0.8, minY: 0, maxY: 2.38, halfD: 0.4 });
       }
     } else if (type === 'falling_pillar') {
       severity = 0.38;
@@ -522,14 +522,14 @@ export class ObstacleManager {
       this._addWarningPad(slot, 0, 0, 1.2);
       const pivot = new THREE.Group();
       const col = new THREE.Mesh(this.shared.pillarColGeo, this.shared.stoneMat);
-      col.position.set(0, 1.75, 0);
+      col.position.set(0, 1.0, 0);
       col.castShadow = true;
       pivot.add(col);
       slot.add(pivot);
       group.add(slot);
       slots.push(slot);
       animParts.push({ kind: 'fall_pillar', pivot, sideSign: 1, progress: 0 });
-      boxes.push({ x: 0, halfW: 0.78, minY: 0, maxY: 1.55, halfD: 0.55 });
+      boxes.push({ x: 0, halfW: 0.9, minY: 0, maxY: 0.86, halfD: 0.44 });
     } else if (type === 'shadow_barrier') {
       posture = 'slide';
       severity = 0.34;
@@ -537,18 +537,19 @@ export class ObstacleManager {
         const slot = new THREE.Group();
         this._addWarningPad(slot, 0, 0, 0.9);
         const beamGroup = new THREE.Group();
-        beamGroup.position.set(0, 2.05, 0);
+        beamGroup.position.set(0, 2.08, 0);
         const bar = new THREE.Mesh(this.shared.shadowBeamGeo, this.shared.woodMat);
         bar.castShadow = true;
         beamGroup.add(bar);
         for (let sp = -0.65; sp <= 0.65; sp += 0.43) {
           const spike = new THREE.Mesh(this.shared.floorSpikeGeo, this.shared.rustedIronMat);
           spike.rotation.x = Math.PI;
-          spike.position.set(sp, -0.78, 0);
+          spike.scale.y = 0.55;
+          spike.position.set(sp, -0.62, 0);
           beamGroup.add(spike);
         }
         slot.add(beamGroup);
-        animParts.push({ kind: 'pulse_y', mesh: beamGroup, baseY: 2.05, amp: 0.03 });
+        animParts.push({ kind: 'pulse_y', mesh: beamGroup, baseY: 2.08, amp: 0.03 });
 
         const arrow = new THREE.Mesh(this.shared.chevronGeo, this.shared.safePathMat);
         arrow.rotation.x = Math.PI;
@@ -557,7 +558,7 @@ export class ObstacleManager {
 
         group.add(slot);
         slots.push(slot);
-        boxes.push({ x: 0, halfW: 0.85, minY: 1.08, maxY: 2.75, halfD: 0.42 });
+        boxes.push({ x: 0, halfW: 0.92, minY: 1.12, maxY: 2.7, halfD: 0.28 });
       }
       for (const side of [-1, 1]) {
         const post = new THREE.Mesh(this.shared.shadowPostGeo, this.shared.stoneMat);
@@ -588,7 +589,7 @@ export class ObstacleManager {
         }
         group.add(slot);
         slots.push(slot);
-        boxes.push({ x: 0, halfW: 0.82, minY: 0, maxY: 2.05, halfD: 0.48 });
+        boxes.push({ x: 0, halfW: 0.85, minY: 0, maxY: 2.02, halfD: 0.34 });
       }
     } else if (type === 'broken_bridge') {
       posture = 'jump';
@@ -608,13 +609,13 @@ export class ObstacleManager {
       for (const lx of CONFIG.LANES) {
         this._addWarningPad(group, lx, 1.75, 0.5);
       }
-      boxes.push({ x: 0, halfW: 3.85, minY: -0.2, maxY: 0.22, halfD: 0.72 });
+      boxes.push({ x: 0, halfW: 3.85, minY: -0.2, maxY: 0.22, halfD: 0.74 });
     } else if (type === 'falling_tree') {
       severity = 0.36;
       for (let s = 0; s < 2; s++) {
         const pad = this._addWarningPad(group, 0, 0, 1);
         slots.push(pad);
-        boxes.push({ x: 0, halfW: 0.78, minY: 0, maxY: 1.3, halfD: 0.5 });
+        boxes.push({ x: 0, halfW: 0.82, minY: 0, maxY: 0.92, halfD: 0.38 });
       }
       const pivot = new THREE.Group();
       const trunk = new THREE.Mesh(this.shared.treeTrunkGeo, this.shared.barkMat);
@@ -657,7 +658,7 @@ export class ObstacleManager {
         slot.add(head);
         group.add(slot);
         slots.push(slot);
-        boxes.push({ x: 0, halfW: 0.78, minY: 0, maxY: 2.75, halfD: 0.52 });
+        boxes.push({ x: 0, halfW: 0.76, minY: 0, maxY: 2.82, halfD: 0.52 });
       }
     } else if (type === 'collapsing_tunnel') {
       severity = 0.48;
@@ -682,7 +683,7 @@ export class ObstacleManager {
         group.add(slot);
         slots.push(slot);
         animParts.push({ kind: 'slam_slab', mesh: slab, progress: 0 });
-        boxes.push({ x: 0, halfW: 0.78, minY: 0, maxY: 2.65, halfD: 0.6 });
+        boxes.push({ x: 0, halfW: 0.9, minY: 0, maxY: 2.72, halfD: 0.57 });
       }
     } else if (type === 'iron_spikes') {
       posture = 'jump';
@@ -706,7 +707,7 @@ export class ObstacleManager {
         group.add(spikeGroup);
         animParts.push({ kind: 'erupt_spikes', mesh: spikeGroup, progress: 0 });
       }
-      boxes.push({ x: 0, halfW: 3.35, minY: 0, maxY: 0.96, halfD: 0.46 });
+      boxes.push({ x: 0, halfW: 3.35, minY: 0, maxY: 0.98, halfD: 0.42 });
     } else if (type === 'rolling_stone') {
       severity = 0.42;
       const slot = new THREE.Group();
@@ -720,10 +721,10 @@ export class ObstacleManager {
       animParts.push({ kind: 'roll_stone', mesh: boulder });
       boxes.push({
         x: 0,
-        halfW: 0.68,
+        halfW: 0.72,
         minY: 0,
-        maxY: 1.55,
-        halfD: 0.68,
+        maxY: 1.56,
+        halfD: 0.72,
         followMesh: boulder,
       });
     } else if (type === 'hanging_chains') {
@@ -755,7 +756,7 @@ export class ObstacleManager {
         group.add(slot);
         slots.push(slot);
         animParts.push({ kind: 'swing_chain', pivot, phase: s * 1.1 });
-        boxes.push({ x: 0, halfW: 0.78, minY: 1.06, maxY: 2.8, halfD: 0.42 });
+        boxes.push({ x: 0, halfW: 0.7, minY: 1.08, maxY: 3.35, halfD: 0.44 });
       }
     } else if (type === 'ancient_gate') {
       severity = 0.44;
@@ -782,7 +783,7 @@ export class ObstacleManager {
         group.add(slot);
         slots.push(slot);
         animParts.push({ kind: 'slam_slab', mesh: door, progress: 0 });
-        boxes.push({ x: 0, halfW: 0.82, minY: 0, maxY: 2.7, halfD: 0.45 });
+        boxes.push({ x: 0, halfW: 0.94, minY: 0, maxY: 2.78, halfD: 0.45 });
       }
     } else if (type === 'narrow_passage') {
       severity = 0.42;
@@ -799,7 +800,7 @@ export class ObstacleManager {
         slot.add(wall);
         group.add(slot);
         slots.push(slot);
-        boxes.push({ x: 0, halfW: 0.82, minY: 0, maxY: 3.2, halfD: 1.55 });
+        boxes.push({ x: 0, halfW: 0.92, minY: 0, maxY: 3.55, halfD: 1.65 });
       }
     } else if (type === 'underground_crystal') {
       severity = 0.36;
@@ -814,7 +815,7 @@ export class ObstacleManager {
         }
         group.add(slot);
         slots.push(slot);
-        boxes.push({ x: 0, halfW: 0.76, minY: 0, maxY: 1.7, halfD: 0.45 });
+        boxes.push({ x: 0, halfW: 0.8, minY: 0, maxY: 1.75, halfD: 0.42 });
       }
     } else if (type === 'cracked_road') {
       severity = 0.34;
@@ -830,7 +831,7 @@ export class ObstacleManager {
         slot.add(slab1, slab2);
         group.add(slot);
         slots.push(slot);
-        boxes.push({ x: 0, halfW: 0.78, minY: 0, maxY: 0.72, halfD: 0.75 });
+        boxes.push({ x: 0, halfW: 0.86, minY: 0, maxY: 0.68, halfD: 0.92 });
       }
     } else if (type === 'collapsing_platform') {
       severity = 0.4;
@@ -852,7 +853,7 @@ export class ObstacleManager {
         group.add(slot);
         slots.push(slot);
         animParts.push({ kind: 'drop_platform', mesh: plat, progress: 0 });
-        boxes.push({ x: 0, halfW: 0.82, minY: -0.2, maxY: 0.24, halfD: 0.95 });
+        boxes.push({ x: 0, halfW: 0.92, minY: -0.2, maxY: 0.24, halfD: 0.88 });
       }
     } else if (type === 'broken_stairs') {
       severity = 0.36;
@@ -866,7 +867,7 @@ export class ObstacleManager {
         }
         group.add(slot);
         slots.push(slot);
-        boxes.push({ x: 0, halfW: 0.78, minY: 0, maxY: 0.88, halfD: 0.8 });
+        boxes.push({ x: 0, halfW: 0.88, minY: 0, maxY: 0.78, halfD: 0.86 });
       }
     } else if (type === 'falling_wood_bridge') {
       posture = 'jump';
@@ -885,7 +886,7 @@ export class ObstacleManager {
           animParts.push({ kind: 'drop_plank', mesh: plank, dir: p, progress: 0 });
         }
       }
-      boxes.push({ x: 0, halfW: 3.85, minY: -0.2, maxY: 0.22, halfD: 0.72 });
+      boxes.push({ x: 0, halfW: 3.85, minY: -0.2, maxY: 0.22, halfD: 0.75 });
     }
 
     return {
@@ -974,7 +975,7 @@ export class ObstacleManager {
       if (type === 'falling_pillar') {
         const sideSign = lx <= 0 ? -1 : 1;
         ev.animParts[0].sideSign = sideSign;
-        ev.animParts[0].pivot.position.set(sideSign * 1.4, 0, 0);
+        ev.animParts[0].pivot.position.set(sideSign * 0.96, 0.36, 0);
       }
       ev.allBoxes[0].x = lx;
       ev.boxes.push(ev.allBoxes[0]);
@@ -1016,7 +1017,7 @@ export class ObstacleManager {
       const treeAnim = ev.animParts[0];
       treeAnim.side = side;
       treeAnim.targetAngle = side * (Math.PI / 2 - 0.14);
-      treeAnim.pivot.position.set(side * 4.2, 0, 0);
+      treeAnim.pivot.position.set(side * 4.2, 0.32, 0);
       if (blockedCount === 2) {
         treeAnim.trunk.scale.y = 1;
         treeAnim.trunk.position.y = 2.15;
@@ -1112,7 +1113,8 @@ export class ObstacleManager {
           part.mesh.position.y = THREE.MathUtils.lerp(startY, 1.38, eased);
         }
       } else if (part.kind === 'erupt_spikes') {
-        if (z > -34 && part.progress < 1) {
+        const triggerZ = -Math.max(34, speed * 1.6);
+        if (z > triggerZ && part.progress < 1) {
           if (part.progress === 0 && !ev.triggerSoundPlayed) {
             ev.triggerSoundPlayed = true;
             this.onObstacleTrigger(ev.type);
@@ -1121,11 +1123,13 @@ export class ObstacleManager {
           part.mesh.position.y = THREE.MathUtils.lerp(-0.85, 0.08, part.progress);
         }
       } else if (part.kind === 'roll_stone') {
-        if (z > -45 && !ev.triggerSoundPlayed) {
-          ev.triggerSoundPlayed = true;
-          this.onObstacleTrigger(ev.type);
+        if (z > -45) {
+          if (!ev.triggerSoundPlayed) {
+            ev.triggerSoundPlayed = true;
+            this.onObstacleTrigger(ev.type);
+          }
+          part.mesh.position.z += speed * 0.16 * dt;
         }
-        part.mesh.position.z += speed * 0.16 * dt;
         part.mesh.rotation.x += speed * 0.9 * dt;
       } else if (part.kind === 'drop_platform' || part.kind === 'drop_plank') {
         if (z > -32 && part.progress < 1) {
@@ -1300,6 +1304,13 @@ export class ObstacleManager {
 
     for (let i = this.activeEvents.length - 1; i >= 0; i--) {
       const ev = this.activeEvents[i];
+      const prevEvZ = ev.group.position.z;
+      for (const box of ev.boxes) {
+        if (box.followMesh) {
+          box._prevFollowZ = box.followMesh.position.z;
+        }
+      }
+
       ev.group.position.z += speed * dt;
       this._animateEvent(ev, dt, speed);
 
@@ -1315,23 +1326,28 @@ export class ObstacleManager {
         this.onRouteSelect(chosenId, ROUTE_CONFIGS[chosenId].label);
       }
 
-      // Exact AABB collision & near-miss check
+      // Exact Swept-Z AABB collision & near-miss check (prevents high-speed tunneling)
       if (!ev.hit && ev.boxes.length > 0) {
         for (const box of ev.boxes) {
-          const boxCenterZ = box.followMesh
+          const curBoxZ = box.followMesh
             ? evZ + box.followMesh.position.z
             : evZ;
-          if (Math.abs(boxCenterZ) > box.halfD + 0.52) continue;
+          const prevBoxZ = box.followMesh
+            ? prevEvZ + (box._prevFollowZ ?? box.followMesh.position.z)
+            : prevEvZ;
+          const sweptMinZ = Math.min(prevBoxZ, curBoxZ) - box.halfD;
+          const sweptMaxZ = Math.max(prevBoxZ, curBoxZ) + box.halfD;
+          if (sweptMaxZ < -0.52 || sweptMinZ > 0.52) continue;
 
           this._tempMin.set(
             box.x - box.halfW,
             box.minY,
-            boxCenterZ - box.halfD
+            sweptMinZ
           );
           this._tempMax.set(
             box.x + box.halfW,
             box.maxY,
-            boxCenterZ + box.halfD
+            sweptMaxZ
           );
           this._tempBox.set(this._tempMin, this._tempMax);
 
