@@ -148,6 +148,63 @@ function createRustedVehicleTexture() {
   });
 }
 
+function createDangerDecalTexture() {
+  return makeCanvasTexture(256, 613, (ctx, size, rand) => {
+    ctx.clearRect(0, 0, size, size);
+    const cx = size * 0.5;
+    const cy = size * 0.5;
+    // Soft organic dark blood/scorch splatter decal fading cleanly at edges
+    for (let ring = 7; ring >= 1; ring--) {
+      const alpha = (8 - ring) * 0.055;
+      ctx.fillStyle = ring < 4 ? `rgba(115, 16, 20, ${alpha})` : `rgba(28, 12, 14, ${alpha * 0.7})`;
+      ctx.beginPath();
+      ctx.arc(cx, cy, (size * 0.44 * ring) / 7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(130, 18, 22, 0.55)';
+    ctx.lineWidth = 2;
+    for (let c = 0; c < 12; c++) {
+      let x = cx + (rand() - 0.5) * 40;
+      let y = cy + (rand() - 0.5) * 40;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      for (let s = 0; s < 3; s++) {
+        x += (rand() - 0.5) * 44;
+        y += (rand() - 0.5) * 44;
+        ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+  });
+}
+
+function createSafeTrailTexture() {
+  return makeCanvasTexture(256, 631, (ctx, size, rand) => {
+    ctx.clearRect(0, 0, size, size);
+    const cx = size * 0.5;
+    // Feathered amber torchlight wash along safe lane center
+    for (let w = 6; w >= 1; w--) {
+      const hw = (size * 0.42 * w) / 6;
+      const alpha = (7 - w) * 0.06;
+      ctx.fillStyle = `rgba(195, 132, 48, ${alpha})`;
+      ctx.fillRect(cx - hw, 10, hw * 2, size - 20);
+    }
+    ctx.strokeStyle = 'rgba(218, 156, 68, 0.45)';
+    ctx.lineWidth = 2;
+    for (let y = 36; y < size - 24; y += 54) {
+      ctx.beginPath();
+      ctx.moveTo(cx - 28, y + 14);
+      ctx.lineTo(cx, y);
+      ctx.lineTo(cx + 28, y + 14);
+      ctx.stroke();
+    }
+    for (let i = 0; i < 40; i++) {
+      ctx.fillStyle = 'rgba(220, 165, 80, 0.14)';
+      ctx.fillRect(cx + (rand() - 0.5) * 80, rand() * size, 3, 5);
+    }
+  });
+}
+
 function createCoffinGeometry(length = 1.54, shoulderW = 0.72, depth = 0.36) {
   const hw = shoulderW * 0.5;
   const headW = hw * 0.66;
@@ -398,52 +455,64 @@ export class ObstacleManager {
     const woodTex = this._track(createRottedWoodTexture());
     const rustTex = this._track(createRustedIronTexture());
     const vehicleTex = this._track(createRustedVehicleTexture());
+    const dangerDecalTex = this._track(createDangerDecalTexture());
+    const safeTrailTex = this._track(createSafeTrailTexture());
 
     this.shared = {
-      // Subdued Atmospheric Warning & Route Guides
+      // Subdued Organic Ground Hazard & Path Decals (no arcade rectangles)
       dangerGlowMat: this._track(
         new THREE.MeshBasicMaterial({
           color: 0x9e151d,
+          map: dangerDecalTex,
           transparent: true,
-          opacity: 0.34,
+          opacity: dangerDecalTex ? 0.72 : 0.32,
+          depthWrite: false,
           side: THREE.DoubleSide,
         })
       ),
       safePathMat: this._track(
         new THREE.MeshBasicMaterial({
           color: 0xb8762c,
+          map: safeTrailTex,
           transparent: true,
-          opacity: 0.44,
+          opacity: safeTrailTex ? 0.68 : 0.4,
+          depthWrite: false,
           side: THREE.DoubleSide,
         })
       ),
       routeLeftMat: this._track(
         new THREE.MeshBasicMaterial({
           color: 0x5b7c87,
+          map: safeTrailTex,
           transparent: true,
-          opacity: 0.48,
+          opacity: safeTrailTex ? 0.65 : 0.44,
+          depthWrite: false,
           side: THREE.DoubleSide,
         })
       ),
       routeCenterMat: this._track(
         new THREE.MeshBasicMaterial({
           color: 0x9c6b30,
+          map: safeTrailTex,
           transparent: true,
-          opacity: 0.48,
+          opacity: safeTrailTex ? 0.65 : 0.44,
+          depthWrite: false,
           side: THREE.DoubleSide,
         })
       ),
       routeRightMat: this._track(
         new THREE.MeshBasicMaterial({
           color: 0x82242d,
+          map: safeTrailTex,
           transparent: true,
-          opacity: 0.48,
+          opacity: safeTrailTex ? 0.65 : 0.44,
+          depthWrite: false,
           side: THREE.DoubleSide,
         })
       ),
       warningPadGeo: this._track(new THREE.PlaneGeometry(1.75, 3.0)),
-      safeStripGeo: this._track(new THREE.PlaneGeometry(1.2, 4.8)),
-      chevronGeo: this._track(new THREE.ConeGeometry(0.28, 0.46, 3)),
+      safeStripGeo: this._track(new THREE.PlaneGeometry(1.35, 4.8)),
+      chevronGeo: this._track(new THREE.PlaneGeometry(0.75, 0.45)),
 
       // Realistic Horror Surface Materials
       stoneMat: this._track(
@@ -588,7 +657,9 @@ export class ObstacleManager {
       fireBaseGeo: this._track(new THREE.CylinderGeometry(0.74, 0.52, 0.34, 8)),
       flameConeGeo: this._track(new THREE.ConeGeometry(0.38, 2.25, 5)),
       pillarColGeo: this._track(new THREE.CylinderGeometry(0.36, 0.42, 2.0, 10)),
+      pillarCollarGeo: this._track(new THREE.TorusGeometry(0.42, 0.06, 6, 12)),
       pillarCapGeo: this._track(new THREE.BoxGeometry(0.95, 0.24, 0.95)),
+      boulderBandGeo: this._track(new THREE.TorusGeometry(0.79, 0.045, 6, 16)),
       shadowPostGeo: this._track(new THREE.CylinderGeometry(0.14, 0.18, 2.8, 6)),
       shadowBeamGeo: this._track(new THREE.BoxGeometry(2.05, 0.95, 0.42)),
       gateBarGeo: this._track(new THREE.CylinderGeometry(0.036, 0.038, 2.58, 6)),
@@ -807,14 +878,21 @@ export class ObstacleManager {
   _addSafeIndicator(group, laneX, mat = this.shared.safePathMat) {
     const strip = new THREE.Mesh(this.shared.safeStripGeo, mat);
     strip.rotation.x = -Math.PI / 2;
-    strip.position.set(laneX, 0.03, 0);
+    strip.position.set(laneX, 0.025, 0);
     group.add(strip);
+  }
 
-    for (let c = -1; c <= 1; c++) {
-      const chev = new THREE.Mesh(this.shared.chevronGeo, mat);
-      chev.rotation.x = -Math.PI / 2;
-      chev.position.set(laneX, 0.06, c * 1.45);
-      group.add(chev);
+  _addSlideGuide(group) {
+    // Ground-flush timber & amber-wash threshold cue (no floating mid-air cones)
+    const wash = new THREE.Mesh(this.shared.chevronGeo, this.shared.safePathMat);
+    wash.rotation.x = -Math.PI / 2;
+    wash.position.set(0, 0.03, 0.45);
+    group.add(wash);
+    for (const side of [-0.72, 0.72]) {
+      const curbStud = new THREE.Mesh(this.shared.rubbleGeo, this.shared.rustedIronMat);
+      curbStud.scale.set(0.55, 0.35, 0.55);
+      curbStud.position.set(side, 0.05, 0.35);
+      group.add(curbStud);
     }
   }
 
@@ -840,14 +918,18 @@ export class ObstacleManager {
         cap.scale.set(0.42, 0.8, 0.42);
         cap.position.set(lx + s * 0.96, 3.92, 0);
         group.add(cap);
+        const torchFlame = new THREE.Mesh(this.shared.flameConeGeo, this.shared.fireMat);
+        torchFlame.scale.set(0.42, 0.24, 0.42);
+        torchFlame.position.set(lx + s * 0.96, 4.28, 0);
+        group.add(torchFlame);
       }
 
       const stoneHeader = new THREE.Mesh(this.shared.routeArchGeo, this.shared.crackedStoneMat);
       stoneHeader.position.set(lx, 4.18, 0);
       group.add(stoneHeader);
       const arch = new THREE.Mesh(this.shared.routeArchGeo, mat);
-      arch.scale.set(0.92, 0.45, 0.95);
-      arch.position.set(lx, 3.94, 0);
+      arch.scale.set(0.84, 0.28, 0.3);
+      arch.position.set(lx, 3.98, 0.16);
       group.add(arch);
     }
 
@@ -926,10 +1008,21 @@ export class ObstacleManager {
       col.position.set(0, 1.0, 0);
       col.castShadow = true;
       pivot.add(col);
+      for (const ry of [0.16, 1.72]) {
+        const collar = new THREE.Mesh(this.shared.pillarCollarGeo, this.shared.crackedStoneMat);
+        collar.rotation.x = Math.PI / 2;
+        collar.position.set(0, ry, 0);
+        pivot.add(collar);
+      }
       const cap = new THREE.Mesh(this.shared.pillarCapGeo, this.shared.crackedStoneMat);
       cap.position.set(0, 1.9, 0);
       pivot.add(cap);
       slot.add(pivot);
+      for (const rOff of [-0.45, 0.45]) {
+        const rubble = new THREE.Mesh(this.shared.rubbleGeo, this.shared.crackedStoneMat);
+        rubble.position.set(rOff, 0.12, 0.42);
+        slot.add(rubble);
+      }
       group.add(slot);
       slots.push(slot);
       animParts.push({ kind: 'fall_pillar', pivot, sideSign: 1, progress: 0 });
@@ -958,11 +1051,7 @@ export class ObstacleManager {
         }
         slot.add(beamGroup);
         animParts.push({ kind: 'pulse_y', mesh: beamGroup, baseY: 2.08, amp: 0.03 });
-
-        const arrow = new THREE.Mesh(this.shared.chevronGeo, this.shared.safePathMat);
-        arrow.rotation.x = Math.PI;
-        arrow.position.set(0, 0.68, 0.35);
-        slot.add(arrow);
+        this._addSlideGuide(slot);
 
         group.add(slot);
         slots.push(slot);
@@ -1203,6 +1292,12 @@ export class ObstacleManager {
         const plate = new THREE.Mesh(this.shared.spikePlateGeo, this.shared.ironMat);
         plate.position.set(lx, 0.06, 0);
         group.add(plate);
+        for (const zRim of [-0.41, 0.41]) {
+          const rim = new THREE.Mesh(this.shared.gateRailGeo, this.shared.rustedIronMat);
+          rim.scale.set(0.96, 0.7, 0.55);
+          rim.position.set(lx, 0.11, zRim);
+          group.add(rim);
+        }
 
         const spikeGroup = new THREE.Group();
         spikeGroup.position.set(lx, -0.85, 0);
@@ -1219,12 +1314,31 @@ export class ObstacleManager {
       }
       boxes.push({ x: 0, halfW: 3.35, minY: 0, maxY: 0.98, halfD: 0.42 });
     } else if (type === 'rolling_stone') {
+      // Craggy iron-bound crypt monolith boulder rolling along track
       severity = 0.42;
       const slot = new THREE.Group();
       this._addWarningPad(slot, 0, 1.8, 2.6);
-      const boulder = new THREE.Mesh(this.shared.boulderGeo, this.shared.stoneMat);
+      const boulder = new THREE.Group();
       boulder.position.set(0, 0.8, -5.5);
-      boulder.castShadow = true;
+      const coreRock = new THREE.Mesh(this.shared.boulderGeo, this.shared.stoneMat);
+      coreRock.castShadow = true;
+      boulder.add(coreRock);
+      for (const bandRot of [0, Math.PI / 2]) {
+        const band = new THREE.Mesh(this.shared.boulderBandGeo, this.shared.rustedIronMat);
+        band.rotation.y = bandRot;
+        boulder.add(band);
+      }
+      for (const cPos of [
+        [0.45, 0.32, 0.42],
+        [-0.48, -0.24, 0.38],
+        [0.2, -0.45, -0.46],
+        [-0.36, 0.4, -0.35],
+      ]) {
+        const facet = new THREE.Mesh(this.shared.rubbleGeo, this.shared.crackedStoneMat);
+        facet.scale.setScalar(1.35);
+        facet.position.set(cPos[0], cPos[1], cPos[2]);
+        boulder.add(facet);
+      }
       slot.add(boulder);
       group.add(slot);
       slots.push(slot);
@@ -1258,17 +1372,27 @@ export class ObstacleManager {
           ring.rotation.y = r * (Math.PI / 2);
           pivot.add(ring);
         }
-        const censer = new THREE.Mesh(this.shared.censerGeo, this.shared.rustedIronMat);
+        const censer = new THREE.Group();
         censer.position.y = -1.65;
-        censer.scale.set(1.6, 1.6, 1.6);
-        censer.castShadow = true;
+        const censerBody = new THREE.Mesh(this.shared.censerGeo, this.shared.rustedIronMat);
+        censerBody.scale.set(1.5, 1.5, 1.5);
+        censerBody.castShadow = true;
+        censer.add(censerBody);
+        const eqBand = new THREE.Mesh(this.shared.chainRingGeo, this.shared.ironMat);
+        eqBand.scale.set(4.2, 4.2, 3.5);
+        eqBand.rotation.x = Math.PI / 2;
+        censer.add(eqBand);
+        const bottomSpike = new THREE.Mesh(this.shared.gatePicketGeo, this.shared.ironMat);
+        bottomSpike.rotation.x = Math.PI;
+        bottomSpike.position.y = -0.45;
+        censer.add(bottomSpike);
+        const ember = new THREE.Mesh(this.shared.lampBulbGeo, this.shared.lampGlowMat);
+        ember.scale.setScalar(1.1);
+        censer.add(ember);
         pivot.add(censer);
         slot.add(pivot);
 
-        const arrow = new THREE.Mesh(this.shared.chevronGeo, this.shared.safePathMat);
-        arrow.rotation.x = Math.PI;
-        arrow.position.set(0, 0.65, 0.35);
-        slot.add(arrow);
+        this._addSlideGuide(slot);
 
         group.add(slot);
         slots.push(slot);
@@ -1441,12 +1565,27 @@ export class ObstacleManager {
       for (let s = 0; s < 2; s++) {
         const slot = new THREE.Group();
         this._addWarningPad(slot, 0, 0, 1.2);
+        const platGroup = new THREE.Group();
+        platGroup.position.set(0, 0.06, 0);
         const plat = new THREE.Mesh(this.shared.platformGeo, this.shared.crackedStoneMat);
-        plat.position.set(0, 0.06, 0);
-        slot.add(plat);
+        plat.castShadow = true;
+        platGroup.add(plat);
+        for (const bx of [-0.72, 0.72]) {
+          const joist = new THREE.Mesh(this.shared.beamClampGeo, this.shared.rustedIronMat);
+          joist.scale.set(1.0, 0.45, 3.9);
+          joist.position.set(bx, -0.1, 0);
+          platGroup.add(joist);
+        }
+        for (const r of [-0.55, 0.55]) {
+          const stoneChip = new THREE.Mesh(this.shared.rubbleGeo, this.shared.stoneMat);
+          stoneChip.scale.set(1.1, 0.45, 1.1);
+          stoneChip.position.set(r, 0.14, r * 0.9);
+          platGroup.add(stoneChip);
+        }
+        slot.add(platGroup);
         group.add(slot);
         slots.push(slot);
-        animParts.push({ kind: 'drop_platform', mesh: plat, progress: 0 });
+        animParts.push({ kind: 'drop_platform', mesh: platGroup, progress: 0 });
         boxes.push({ x: 0, halfW: 0.92, minY: -0.2, maxY: 0.24, halfD: 0.88 });
       }
     } else if (type === 'broken_stairs') {
@@ -1806,11 +1945,7 @@ export class ObstacleManager {
         lantern.add(bulb);
         pivot.add(lantern);
         slot.add(pivot);
-
-        const arrow = new THREE.Mesh(this.shared.chevronGeo, this.shared.safePathMat);
-        arrow.rotation.x = Math.PI;
-        arrow.position.set(0, 0.68, 0.35);
-        slot.add(arrow);
+        this._addSlideGuide(slot);
 
         group.add(slot);
         slots.push(slot);
@@ -1862,10 +1997,7 @@ export class ObstacleManager {
         }
 
         slot.add(bough);
-        const arrow = new THREE.Mesh(this.shared.chevronGeo, this.shared.safePathMat);
-        arrow.rotation.x = Math.PI;
-        arrow.position.set(0, 0.68, 0.35);
-        slot.add(arrow);
+        this._addSlideGuide(slot);
 
         group.add(slot);
         slots.push(slot);
@@ -1910,11 +2042,7 @@ export class ObstacleManager {
           beamGroup.add(clamp);
         }
         slot.add(beamGroup);
-
-        const arrow = new THREE.Mesh(this.shared.chevronGeo, this.shared.safePathMat);
-        arrow.rotation.x = Math.PI;
-        arrow.position.set(0, 0.68, 0.35);
-        slot.add(arrow);
+        this._addSlideGuide(slot);
 
         group.add(slot);
         slots.push(slot);
